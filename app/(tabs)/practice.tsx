@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import React, { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import {
   View,
@@ -46,7 +47,12 @@ function DisplayBlockCard({
     : `الآيات ${block.startVerse} – ${block.endVerse}`;
 
   return (
-    <View style={[styles.blockCard, { backgroundColor: colors.bgCard, borderColor: colors.gold + "30" }]}>
+    <Pressable
+      onPress={() => router.push({ pathname: "/surah/[id]", params: { id: String(block.surahNumber), verse: String(block.startVerse) } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${block.surahNameArabic} ${rangeLabel}`}
+      style={[styles.blockCard, { backgroundColor: colors.bgCard, borderColor: colors.gold + "30" }]}
+    >
       <View style={[styles.blockCardHeader, { borderBottomColor: colors.border }]}>
         <View style={[styles.indexBadge, { backgroundColor: colors.gold }]}>
           <Text style={[styles.indexText, { color: colors.bgDark }]}>{index + 1}</Text>
@@ -59,18 +65,22 @@ function DisplayBlockCard({
           <Text style={[styles.refRange, { color: colors.textMuted }]}>{rangeLabel}</Text>
         </View>
       </View>
-      {/* Only the beginning of the passage, to know where to start reciting from. */}
+      {/* The first two lines of the passage, to know where to start; the card opens it in full. */}
       <View style={styles.versesContainer}>
         <View style={styles.verseRow}>
-          <Text style={[styles.verseArabic, { color: colors.textPrimary }, arabicFont ? { fontFamily: arabicFont } : {}]}>
-            {`${block.verses[0].text.trim().split(/\s+/).slice(0, 4).join(" ")} …`}
+          <Text
+            numberOfLines={2}
+            style={[styles.verseArabic, { color: colors.textPrimary }, arabicFont ? { fontFamily: arabicFont } : {}]}
+          >
+            {block.verses[0].text.trim()}
           </Text>
           <View style={[styles.verseNumDot, { backgroundColor: colors.bgSurface }]}>
             <Text style={[styles.verseNumText, { color: colors.textMuted }]}>{block.verses[0].number}</Text>
           </View>
         </View>
+        <Text style={[styles.refRange, { color: colors.gold }]}>اضغط لقراءتها كاملة</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
