@@ -67,6 +67,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
   const themes: { key: ThemeName; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { key: "dark",   label: "ليلي",    icon: "moon" },
+    { key: "amoled", label: "أسود",    icon: "contrast" },
     { key: "light",  label: "نهاري",   icon: "sunny" },
     { key: "sepia",  label: "عتيق",    icon: "leaf-outline" },
     { key: "violet", label: "أبيض",  icon: "contrast-outline" },

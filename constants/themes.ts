@@ -38,6 +38,18 @@ export const darkTheme: ThemeColors = {
   success: "#4CC38A",
 };
 
+// AMOLED: true black backgrounds for night reading (pixels off on OLED screens).
+export const amoledTheme: ThemeColors = {
+  ...darkTheme,
+  bgDark: "#000000",
+  bgCard: "#0A0A0C",
+  bgSurface: "#141417",
+  textPrimary: "#E9EBEF",
+  textSecondary: "#B0B6C3",
+  textMuted: "#98A0B0",
+  border: "#25262B",
+};
+
 export const lightTheme: ThemeColors = {
   gold: "#1A625E",
   goldLight: "#237A75",
@@ -92,7 +104,10 @@ export const violetTheme: ThemeColors = {
   success: "#1A7A50",
 };
 
-export type ThemeName = "dark" | "light" | "sepia" | "violet";
+/** Themes drawn on a dark background (they use the light accent tint). */
+export const DARK_THEMES: readonly string[] = ["dark", "amoled"];
+
+export type ThemeName = "dark" | "amoled" | "light" | "sepia" | "violet";
 export type ArabicFontName = "system" | "naskh" | "amiriquran" | "scheherazade" | "lateef";
 export type AccentColorName = "vert" | "bleu" | "bordeaux" | "lilas";
 export type LineSpacingName = "serré" | "normal" | "aéré";
@@ -101,6 +116,7 @@ export type RepeatMode = 0 | 1 | 3 | 5 | 10;
 
 export const THEMES: Record<ThemeName, ThemeColors> = {
   dark: darkTheme,
+  amoled: amoledTheme,
   light: lightTheme,
   sepia: sepiaTheme,
   violet: violetTheme,

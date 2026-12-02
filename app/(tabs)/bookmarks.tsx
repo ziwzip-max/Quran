@@ -191,34 +191,18 @@ function BlockItem({
             </View>
           )}
         </View>
-        <>
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push({ pathname: "/surah/[id]", params: { id: String(block.surahNumber), verse: String(block.startVerse) } });
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="فتح في السورة"
-            style={styles.actionBtn}
-          >
-            <Ionicons name="book-outline" size={18} color={colors.tealLight} />
-          </Pressable>
-          {/* Delete is pushed to the opposite edge so it is not tapped by mistake. */}
-          <View style={{ flex: 1 }} />
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              for (let vn = block.startVerse; vn <= block.endVerse; vn++) {
-                onRemoveVerse(vn);
-              }
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="حذف المقطع"
-            style={styles.actionBtn}
-          >
-            <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
-          </Pressable>
-        </>
+        <View style={{ flex: 1 }} />
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push({ pathname: "/surah/[id]", params: { id: String(block.surahNumber), verse: String(block.startVerse) } });
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="فتح في السورة"
+          style={styles.actionBtn}
+        >
+          <Ionicons name="book-outline" size={18} color={colors.tealLight} />
+        </Pressable>
       </View>
       {block.verses.map((verse) => {
         const mastery = getMastery(block.surahNumber, verse.number);
