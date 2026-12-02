@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ACCENT_COLORS, THEMES, type ThemeName } from "../constants/themes";
+import { ACCENT_COLORS, DARK_THEMES, THEMES, type ThemeName } from "../constants/themes";
 
 function lum(hex: string): number {
   const n = parseInt(hex.slice(1), 16);
@@ -17,7 +17,7 @@ function contrast(a: string, b: string): number {
 
 test("text and accents are readable on every theme", () => {
   for (const [name, t] of Object.entries(THEMES)) {
-    const onDark = (name as ThemeName) === "dark";
+    const onDark = DARK_THEMES.includes(name as ThemeName);
     for (const bg of [t.bgDark, t.bgCard, t.bgSurface]) {
       for (const key of ["textPrimary", "textSecondary", "textMuted", "rubric", "leaf"] as const) {
         assert.ok(contrast(t[key], bg) >= 4.5, `${name} ${key} on ${bg}: ${contrast(t[key], bg).toFixed(2)}`);

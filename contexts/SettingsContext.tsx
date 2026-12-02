@@ -3,7 +3,7 @@ import { useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { TranslationLang } from "@/utils/quranTexts";
 import {
-  ThemeColors, ThemeName, ArabicFontName, AccentColorName, LineSpacingName,
+  ThemeColors, ThemeName, DARK_THEMES, ArabicFontName, AccentColorName, LineSpacingName,
   PlaybackRate, RepeatMode,
   THEMES, ARABIC_FONTS, ACCENT_COLORS, LINE_SPACING, DEFAULT_ARABIC_FONT,
   DEFAULT_RECITER_ID,
@@ -161,7 +161,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const effectiveTheme = useMemo<ThemeName>(() => {
     if (autoNightMode && systemColorScheme) {
-      return systemColorScheme === "dark" ? "dark" : "light";
+      return systemColorScheme === "dark" ? (theme === "amoled" ? "amoled" : "dark") : "light";
     }
     return theme;
   }, [autoNightMode, systemColorScheme, theme]);
@@ -169,7 +169,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const colors = useMemo<ThemeColors>(() => {
     const base = THEMES[effectiveTheme] ?? THEMES.dark;
     const accent = ACCENT_COLORS[accentColor];
-    const onDark = effectiveTheme === "dark";
+    const onDark = DARK_THEMES.includes(effectiveTheme);
     return { ...base, gold: onDark ? accent.light : accent.primary, goldLight: onDark ? accent.primary : accent.light, teal: onDark ? accent.light : accent.primary, tealLight: onDark ? accent.light : accent.primary };
   }, [effectiveTheme, accentColor]);
 
