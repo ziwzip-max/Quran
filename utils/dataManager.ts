@@ -55,6 +55,15 @@ export async function exportUserData(): Promise<void> {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   } else {
+    // Android: save straight into a folder the user picks (e.g. Téléchargements).
+    if (Platform.OS === "android") {
+      const saf = FileSystem.StorageAccessFramework;
+      const perm = await saf.requestDirectoryPermissionsAsync();
+      if (!perm.granted) throw new Error("cancelled");
+      const uri = await saf.createFileAsync(perm.directoryUri, filename.replace(/\.json$/, ""), "application/json");
+      await FileSystem.writeAsStringAsync(uri, json, { encoding: FileSystem.EncodingType.UTF8 });
+      return;
+    }
     const path = (FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "") + filename;
     await FileSystem.writeAsStringAsync(path, json, { encoding: FileSystem.EncodingType.UTF8 });
     const canShare = await Sharing.isAvailableAsync();
