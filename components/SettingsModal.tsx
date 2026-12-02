@@ -138,9 +138,9 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setExportLoading(true);
     try {
       await exportUserData();
-      setDataStatus({ type: "success", msg: "تم تصدير البيانات بنجاح" });
-    } catch {
-      setDataStatus({ type: "error", msg: "فشل التصدير، حاول مجدداً" });
+      setDataStatus({ type: "success", msg: Platform.OS === "web" ? "تم تنزيل الملف بنجاح" : "تم حفظ الملف في المجلد المختار" });
+    } catch (e: any) {
+      if (e?.message !== "cancelled") setDataStatus({ type: "error", msg: "فشل التصدير، حاول مجدداً" });
     } finally {
       setExportLoading(false);
     }
