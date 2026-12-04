@@ -455,6 +455,20 @@ export default function BookmarksScreen() {
           : "لا توجد آيات محفوظة"}
       </Text>
 
+      <View style={styles.shortcuts}>
+        {([
+          ["/progress", "الأهداف", "flame-outline"],
+          ["/khatma", "الختمة", "calendar-outline"],
+          ["/notes", "ملاحظاتي", "create-outline"],
+          ["/listen", "الاستماع", "headset-outline"],
+        ] as const).map(([path, label, icon]) => (
+          <Pressable key={path} onPress={() => router.push(path)} accessibilityRole="button" style={[styles.shortcut, paper.surface("soft")]}>
+            <Ionicons name={icon} size={16} color={colors.gold} />
+            <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       {totalVerses > 0 && (
         <StatsPanel
           colors={colors}
@@ -508,6 +522,8 @@ export default function BookmarksScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  shortcuts: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
+  shortcut: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },
   header: {
     flexDirection: "row",
     alignItems: "center",

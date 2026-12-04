@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Alert,
   Animated,
+  Modal,
   PanResponder,
   Platform,
   Pressable,
@@ -26,12 +27,15 @@ import { SURAHS } from "@/constants/quranData";
 import { PAGE_STARTS } from "@/constants/pageStarts";
 import { HIZB_START } from "@/constants/quranMeta";
 import { pageOf } from "@/utils/pages";
+import { HIGHLIGHTS, useAnnotations, verseKey, type AnnotationMap } from "@/utils/annotations";
 import { parseRef } from "@/utils/searchRef";
 import { highlightWords, searchVerses } from "@/utils/arabicSearch";
 import { JumpModal } from "@/components/JumpModal";
 import { TafsirSheet } from "@/components/TafsirSheet";
 
 const MUSHAF_POS_KEY = "al_hifz_mushaf_page";
+const MUSHAF_ZOOM_KEY = "al_hifz_mushaf_zoom";
+const PAGE_MARKS_KEY = "al_hifz_page_marks";
 const MUSHAF_JUMP_TARGET = "al_hifz_mushaf_jump_target";
 const MASTERY_COLORS = ["#4A5880", "#E67E22", "#C9A227", "#27AE60"] as const;
 const TOTAL_PAGES = PAGE_STARTS.length; // 604
@@ -167,8 +171,9 @@ const mkStyles = StyleSheet.create({
 });
 
 function VerseRun({
-  entry, colors, arabicFont, fontSize, lineHeight, masteryMap, query, onVersePress, onVerseLongPress,
+  entry, colors, arabicFont, fontSize, lineHeight, masteryMap, query, notes, onVersePress, onVerseLongPress,
 }: {
+  notes: AnnotationMap;
   entry: Extract<PageEntry, { type: "verses" }>;
   colors: ThemeColors;
   arabicFont?: string;
@@ -192,6 +197,7 @@ function VerseRun({
         {entry.verses.map(v => (
           <Text
             key={v.verseNumber}
+            style={notes[verseKey(entry.surahNumber, v.verseNumber)]?.color ? { backgroundColor: HIGHLIGHTS[notes[verseKey(entry.surahNumber, v.verseNumber)]!.color!].bg } : undefined}
             onPress={() => onVersePress(entry.surahNumber, v.verseNumber)}
             onLongPress={() => onVerseLongPress(entry.surahNumber, v.verseNumber)}
           >
@@ -202,7 +208,7 @@ function VerseRun({
                 <Text key={i}>{seg.text}</Text>
               ),
             )}
-            <Text style={{ color: colors.rubric, fontSize: markerSize }}>{` ﴿${v.verseNumber}﴾ `}</Text>
+            <Text style={{ color: colors.rubric, fontSize: markerSize }}>{` ﴿${v.verseNumber}﴾${notes[verseKey(entry.surahNumber, v.verseNumber)]?.note ? "✎" : ""} `}</Text>
           </Text>
         ))}
       </Text>
@@ -217,8 +223,11 @@ const vrStyles = StyleSheet.create({
 });
 
 function MushafPage({
-  pageNumber, scrollable, colors, arabicFont, fontSize, lineHeight, masteryMap, query, onVersePress, onVerseLongPress,
+  pageNumber, scrollable, colors, arabicFont, fontSize, lineHeight, masteryMap, query, notes, marked, onToggleMark, onVersePress, onVerseLongPress,
 }: {
+  notes: AnnotationMap;
+  marked: boolean;
+  onToggleMark: (page: number) => void;
   pageNumber: number;
   /** Side-by-side layout: the page has a fixed height and scrolls inside. */
   scrollable: boolean;
@@ -246,6 +255,7 @@ function MushafPage({
         lineHeight={lineHeight}
         masteryMap={masteryMap}
         query={query}
+        notes={notes}
         onVersePress={onVersePress}
         onVerseLongPress={onVerseLongPress}
       />
@@ -261,6 +271,9 @@ function MushafPage({
     >
       <View style={[pgStyles.top, { borderBottomColor: colors.border }]}>
         <Text style={[pgStyles.topText, { color: colors.textSecondary }]}>{surah.nameArabic}</Text>
+        <Pressable onPress={() => onToggleMark(pageNumber)} hitSlop={10} accessibilityRole="button" accessibilityLabel={marked ? "إزالة علامة الصفحة" : "وضع علامة على الصفحة"}>
+          <Ionicons name={marked ? "bookmark" : "bookmark-outline"} size={18} color={marked ? colors.gold : colors.textMuted} />
+        </Pressable>
         <Text style={[pgStyles.topText, { color: colors.textSecondary }]}>الجزء {page.juz}</Text>
       </View>
       {scrollable ? (
@@ -292,6 +305,7 @@ export default function MushafScreen() {
   const insets = useSafeAreaInsets();
   const { colors, arabicFontFamily, arabicFont: arabicFontKey, arabicFontSize, lineSpacingValue } = useSettings();
   const { masteryMap } = useMastery();
+  const { map: notes } = useAnnotations();
   const topPadding = useTopPadding();
   const paper = useSurface();
   const { width, height } = useWindowDimensions();
@@ -299,6 +313,9 @@ export default function MushafScreen() {
   const bottomPadding = Platform.OS === "web" ? Math.max(insets.bottom, 12) : Math.max(insets.bottom, 8);
 
   const [spread, setSpread] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [marks, setMarks] = useState<number[]>([]);
+  const [marksVisible, setMarksVisible] = useState(false);
   const [tafsirVerse, setTafsirVerse] = useState<{ surahNum: number; verseNum: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchActive, setSearchActive] = useState(false);
@@ -310,7 +327,7 @@ export default function MushafScreen() {
   const searchInputRef = useRef<TextInput>(null);
   const ready = useRef(false);
 
-  const fontSize = arabicFontSize * getFontSizeMultiplier(arabicFontKey) * (sideBySide ? 0.9 : 1);
+  const fontSize = arabicFontSize * getFontSizeMultiplier(arabicFontKey) * (sideBySide ? 0.9 : 1) * zoom;
   const lineHeight = fontSize * lineSpacingValue * 1.6;
   const query = stripDiacritics(searchQuery.trim());
 
@@ -328,6 +345,31 @@ export default function MushafScreen() {
   const step = useCallback((dir: 1 | -1) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSpread(s => Math.min(Math.max(s + dir, 0), TOTAL_SPREADS - 1));
+  }, []);
+
+  useEffect(() => {
+    AsyncStorage.multiGet([MUSHAF_ZOOM_KEY, PAGE_MARKS_KEY]).then(([[, z], [, m]]) => {
+      const zn = Number(z);
+      if (zn >= 0.7 && zn <= 1.8) setZoom(zn);
+      try { const arr = m ? JSON.parse(m) : []; if (Array.isArray(arr)) setMarks(arr.filter((n) => Number.isInteger(n))); } catch {}
+    }).catch(() => {});
+  }, []);
+
+  const changeZoom = useCallback((delta: number) => {
+    setZoom((z) => {
+      const next = Math.round(Math.min(1.8, Math.max(0.7, z + delta)) * 10) / 10;
+      AsyncStorage.setItem(MUSHAF_ZOOM_KEY, String(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const toggleMark = useCallback((page: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setMarks((cur) => {
+      const next = cur.includes(page) ? cur.filter((p) => p !== page) : [...cur, page].sort((a, b) => a - b);
+      AsyncStorage.setItem(PAGE_MARKS_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
   }, []);
 
   // Restore the last position, or open the target chosen elsewhere in the app (search, home...).
@@ -452,6 +494,9 @@ export default function MushafScreen() {
       lineHeight={lineHeight}
       masteryMap={masteryMap}
       query={highlightQuery}
+      notes={notes}
+      marked={marks.includes(p)}
+      onToggleMark={toggleMark}
       onVersePress={onVersePress}
       onVerseLongPress={handleVerseAction}
     />
@@ -503,6 +548,15 @@ export default function MushafScreen() {
               <Text style={[styles.title, { color: colors.gold }]}>المصحف الكريم</Text>
             </View>
             <View style={styles.headerRight}>
+              <Pressable onPress={() => changeZoom(-0.1)} hitSlop={6} accessibilityRole="button" accessibilityLabel="تصغير الخط" style={styles.zoomBtn}>
+                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>أ-</Text>
+              </Pressable>
+              <Pressable onPress={() => changeZoom(0.1)} hitSlop={6} accessibilityRole="button" accessibilityLabel="تكبير الخط" style={styles.zoomBtn}>
+                <Text style={{ color: colors.textSecondary, fontSize: 17 }}>أ+</Text>
+              </Pressable>
+              <Pressable onPress={() => setMarksVisible(true)} hitSlop={6} accessibilityRole="button" accessibilityLabel="علامات الصفحات" style={styles.zoomBtn}>
+                <Ionicons name="bookmarks-outline" size={18} color={marks.length ? colors.gold : colors.textSecondary} />
+              </Pressable>
               <Pressable
                 onPress={() => { setSearchActive(true); setTimeout(() => searchInputRef.current?.focus(), 100); }}
                 style={[styles.iconBtn, { backgroundColor: colors.bgCard, borderColor: colors.border }]}
@@ -564,6 +618,32 @@ export default function MushafScreen() {
         </Animated.View>
       )}
 
+      <Modal visible={marksVisible} transparent animationType="fade" onRequestClose={() => setMarksVisible(false)}>
+        <Pressable style={styles.marksOverlay} onPress={() => setMarksVisible(false)}>
+          <Pressable style={[styles.marksSheet, { backgroundColor: colors.bgCard, borderColor: colors.border }]} onPress={() => {}}>
+            <Text style={{ color: colors.gold, fontSize: 16, fontWeight: "700", textAlign: "center", marginBottom: 8 }}>علامات الصفحات</Text>
+            {marks.length === 0 ? (
+              <Text style={{ color: colors.textMuted, textAlign: "center", lineHeight: 24 }}>اضغط على أيقونة العلامة أعلى أي صفحة لتعليمها والعودة إليها لاحقًا.</Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 360 }}>
+                {marks.map((pg) => (
+                  <Pressable
+                    key={pg}
+                    onPress={() => { goToPage(pg); setMarksVisible(false); }}
+                    onLongPress={() => toggleMark(pg)}
+                    style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
+                  >
+                    <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{SURAH_BY_NUM.get(getPage(pg).surahNumber)?.nameArabic}</Text>
+                    <Text style={{ color: colors.gold, fontSize: 16, fontWeight: "700" }}>ص {pg}</Text>
+                  </Pressable>
+                ))}
+                <Text style={{ color: colors.textMuted, textAlign: "center", fontSize: 12, marginTop: 8 }}>اضغط مطولًا لإزالة علامة</Text>
+              </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <TafsirSheet verse={tafsirVerse} onClose={() => setTafsirVerse(null)} />
       <JumpModal
         visible={jumpVisible}
@@ -591,7 +671,8 @@ const styles = StyleSheet.create({
   },
   headerLeft: { flex: 1, alignItems: "flex-start" },
   headerCenter: { flex: 2, alignItems: "center" },
-  headerRight: { flex: 1, alignItems: "flex-end" },
+  headerRight: { flex: 2, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6 },
+  zoomBtn: { paddingHorizontal: 6, paddingVertical: 4 },
   title: { fontSize: 16, fontWeight: "700" as const },
   iconBtn: {
     borderWidth: 1,
@@ -630,6 +711,8 @@ const styles = StyleSheet.create({
   },
   matchCount: { fontSize: 12, minWidth: 50, textAlign: "center" },
   matchBtn: { padding: 2 },
+  marksOverlay: { flex: 1, backgroundColor: "#000A", justifyContent: "center", padding: 24 },
+  marksSheet: { borderRadius: 12, borderWidth: 1, padding: 16 },
   spreadArea: { flex: 1 },
   spreadRow: { flex: 1, flexDirection: "row", gap: 12, padding: 12 },
   spreadColumn: { gap: 12, padding: 12 },

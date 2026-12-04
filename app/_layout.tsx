@@ -23,6 +23,7 @@ import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { MasteryProvider, useMastery } from "@/contexts/MasteryContext";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { usePrayerSettings } from "@/utils/prayerSettings";
+import { runAutoBackupIfDue } from "@/utils/dataManager";
 import { refreshWidgets } from "@/utils/widgetRefresh";
 import { reschedulePrayerAlerts } from "@/utils/prayerNotifications";
 import { scheduleSmartNotification, countDueVerses } from "@/utils/notifications";
@@ -59,6 +60,7 @@ function NotificationScheduler() {
     if (!loaded) return;
     reschedulePrayerAlerts(prayer).catch(() => {});
     refreshWidgets();
+    runAutoBackupIfDue().catch(() => {});
     const sub = AppState.addEventListener("change", (st) => {
       if (st === "active") reschedulePrayerAlerts(prayer).catch(() => {});
     });
@@ -89,6 +91,10 @@ function RootLayoutNav() {
         />
         <Stack.Screen name="review" options={{ headerShown: true }} />
         <Stack.Screen name="prayer" options={{ headerShown: false }} />
+        <Stack.Screen name="progress" options={{ headerShown: false }} />
+        <Stack.Screen name="notes" options={{ headerShown: false }} />
+        <Stack.Screen name="khatma" options={{ headerShown: false }} />
+        <Stack.Screen name="listen" options={{ headerShown: false }} />
       </Stack>
     </LocaleDirContext.Provider>
   );

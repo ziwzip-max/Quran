@@ -1,4 +1,5 @@
 import { PAGE_STARTS } from "@/constants/pageStarts";
+import { HIZB_START } from "@/constants/quranMeta";
 
 export const TOTAL_PAGES = PAGE_STARTS.length; // 604
 
@@ -15,7 +16,6 @@ export function pageOf(surah: number, verse: number): number {
   return lo + 1;
 }
 
-import { HIZB_START } from "@/constants/quranMeta";
 
 /** Juz (1-30) that contains a verse. */
 export function juzOf(surah: number, verse: number): number {
