@@ -39,6 +39,23 @@ import { VOD_LIST } from "@/constants/verseOfDayList";
 import { BUILT_IN_DUAS, Dua } from "@/constants/duaaData";
 import { countAyat } from "@/utils/arabicPlural";
 
+function hasVoice(): boolean {
+  const w = globalThis as unknown as { webkitSpeechRecognition?: unknown; SpeechRecognition?: unknown };
+  return !!(w.SpeechRecognition || w.webkitSpeechRecognition);
+}
+
+/** Dictation through the browser's speech recognition (web). On Android, use the keyboard's microphone. */
+function startVoice(onText: (t: string) => void) {
+  const w = globalThis as unknown as { webkitSpeechRecognition?: new () => any; SpeechRecognition?: new () => any };
+  const Rec = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  if (!Rec) return;
+  const rec = new Rec();
+  rec.lang = "ar-SA";
+  rec.interimResults = false;
+  rec.onresult = (e: any) => onText(String(e.results?.[0]?.[0]?.transcript ?? ""));
+  rec.start();
+}
+
 export const HISTORY_KEY = "al_hifz_history";
 const LAST_SURAH_KEY = "al_hifz_last_surah";
 const PINS_KEY = "al_hifz_pins";
@@ -654,6 +671,11 @@ export default function QuranScreen() {
                 autoCorrect={false}
                 autoCapitalize="none"
               />
+              {Platform.OS === "web" && hasVoice() && (
+                <Pressable onPress={() => startVoice((t) => { setSearch(t); addSearchHistory(t); })} accessibilityRole="button" accessibilityLabel="بحث صوتي" hitSlop={8}>
+                  <Ionicons name="mic-outline" size={18} color={colors.gold} />
+                </Pressable>
+              )}
               <Ionicons name="search" size={16} color={colors.textMuted} />
             </View>
 
