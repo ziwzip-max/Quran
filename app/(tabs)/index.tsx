@@ -25,6 +25,8 @@ import { searchByRoot, searchFuzzy, suggestWords } from "@/utils/wordSearch";
 import { parseRef, type Ref } from "@/utils/searchRef";
 import { juzOf, pageOf } from "@/utils/pages";
 import { downloadEdition, kindForLang, searchEdition, type EditionKind } from "@/utils/editionSearch";
+import { saveWidgetData } from "@/utils/widgetData";
+import { refreshWidgets } from "@/utils/widgetRefresh";
 import { useAudio } from "@/contexts/AudioContext";
 import { surahsInJuz } from "@/utils/quranIndex";
 import { useIsWide, useTopPadding } from "@/utils/layout";
@@ -35,7 +37,7 @@ import { useBookmarks } from "@/contexts/BookmarksContext";
 import { useMastery } from "@/contexts/MasteryContext";
 import { SURAHS, Surah } from "@/constants/quranData";
 import { SURAH_TYPE } from "@/constants/quranMeta";
-import { VOD_LIST } from "@/constants/verseOfDayList";
+import { getVerseOfDay } from "@/utils/verseOfDay";
 import { BUILT_IN_DUAS, Dua } from "@/constants/duaaData";
 import { countAyat } from "@/utils/arabicPlural";
 
@@ -88,10 +90,6 @@ interface LastSurahData {
   progress: number;
 }
 
-function getVerseOfDay(): { surahNumber: number; verseNumber: number } {
-  const dayEpoch = Math.floor(Date.now() / 86400000);
-  return VOD_LIST[dayEpoch % VOD_LIST.length];
-}
 
 
 
@@ -391,7 +389,9 @@ export default function QuranScreen() {
     try {
       // Count blocks, like the memorisation screen (review dates are stored per block).
       const reviews = await loadReviews();
-      setDueCount(dueBlocks(blocks, masteryMap, reviews).length);
+      const due = dueBlocks(blocks, masteryMap, reviews).length;
+      setDueCount(due);
+      saveWidgetData({ dueCount: due }).then(refreshWidgets).catch(() => {});
       setReviewBannerDismissed(false);
     } catch {}
   }, [masteryMap, blocks]);

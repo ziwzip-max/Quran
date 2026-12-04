@@ -23,6 +23,7 @@ import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { MasteryProvider, useMastery } from "@/contexts/MasteryContext";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { usePrayerSettings } from "@/utils/prayerSettings";
+import { refreshWidgets } from "@/utils/widgetRefresh";
 import { reschedulePrayerAlerts } from "@/utils/prayerNotifications";
 import { scheduleSmartNotification, countDueVerses } from "@/utils/notifications";
 
@@ -57,6 +58,7 @@ function NotificationScheduler() {
   useEffect(() => {
     if (!loaded) return;
     reschedulePrayerAlerts(prayer).catch(() => {});
+    refreshWidgets();
     const sub = AppState.addEventListener("change", (st) => {
       if (st === "active") reschedulePrayerAlerts(prayer).catch(() => {});
     });

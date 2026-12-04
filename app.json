@@ -60,6 +60,17 @@
           "locationWhenInUsePermission": "لتحديد أقرب ولاية وحساب أوقات الصلاة واتجاه القبلة"
         }
       ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            { "name": "NextPrayer", "label": "أوقات الصلاة", "description": "الصلاة القادمة وأوقات اليوم", "minWidth": "250dp", "minHeight": "110dp", "targetCellWidth": 4, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 },
+            { "name": "VerseOfDay", "label": "آية اليوم", "description": "آية جديدة كل يوم", "minWidth": "250dp", "minHeight": "110dp", "targetCellWidth": 4, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 },
+            { "name": "ReviewDue", "label": "المراجعة", "description": "عدد الكتل المستحقة للمراجعة", "minWidth": "110dp", "minHeight": "110dp", "targetCellWidth": 2, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 },
+            { "name": "ContinueReading", "label": "تابع القراءة", "description": "العودة إلى آخر سورة قرأتها", "minWidth": "180dp", "minHeight": "110dp", "targetCellWidth": 3, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "updatePeriodMillis": 1800000 }
+          ]
+        }
+      ],
       "./plugins/with-rtl.cjs"
     ],
     "experiments": {
