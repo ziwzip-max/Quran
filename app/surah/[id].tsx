@@ -27,6 +27,7 @@ import { SURAHS, Verse } from "@/constants/quranData";
 import { useBookmarks } from "@/contexts/BookmarksContext";
 import { useAudio } from "@/contexts/AudioContext";
 import { useMastery, MasteryLevel } from "@/contexts/MasteryContext";
+import { HIGHLIGHTS, useAnnotations, verseKey as annotationKey, type Annotation } from "@/utils/annotations";
 import { SURAH_INFO, SURAH_JUZ, SURAH_TYPE } from "@/constants/quranMeta";
 import { RECITERS_LIST, getFontSizeMultiplier, SURAH_NAME_FONT, SURAH_DISPLAY_FONT } from "@/constants/themes";
 import { parseTajweed, withJoiners, TAJWEED_COLORS, TAJWEED_RULES, TajweedRule } from "@/utils/tajweed";
@@ -131,7 +132,9 @@ function VerseItem({
   onTafsir,
   translation,
   onShare,
+  annotation,
 }: {
+  annotation?: Annotation;
   verse: Verse;
   surahNum: number;
   isBookmarked: boolean;
@@ -196,6 +199,7 @@ function VerseItem({
         // Flat folio row. Only a hairline between verses; a verse being memorised carries a margin
         // rule on the right whose strength shows how well it is known (ink density).
         borderBottomColor: colors.border,
+        ...(annotation?.color ? { backgroundColor: HIGHLIGHTS[annotation.color].bg } : null),
         borderRightColor: marginInk,
         borderRightWidth: marginInk === "transparent" ? 0 : 3,
         backgroundColor: isNavigatedTo
@@ -299,6 +303,7 @@ export default function SurahScreen() {
     rangeRepeat,
   } = useAudio();
   const { getMastery } = useMastery();
+  const { map: annotations } = useAnnotations();
 
   const surahNumber = parseInt(id ?? "1", 10);
   const surah = SURAHS.find((s) => s.number === surahNumber);
@@ -986,6 +991,7 @@ export default function SurahScreen() {
               isNavigatedTo={navigatedVerseNum === item.number || (!!navigatedRange && item.number >= navigatedRange[0] && item.number <= navigatedRange[1])}
               onTafsir={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setTafsirVerse({ surahNum: surahNumber, verseNum: item.number }); }}
               translation={translations[item.number - 1]}
+              annotation={annotations[annotationKey(surahNumber, item.number)]}
               onShare={async () => {
                 const how = await shareText(verseShareText(overrideText ?? item.text, surah.nameArabic, surahNumber, item.number));
                 if (how === "copied") showToast("تم نسخ الآية");

@@ -23,7 +23,8 @@ import {
   PlaybackRate, RepeatMode,
   ACCENT_COLORS, RECITERS_LIST,
 } from "@/constants/themes";
-import { exportUserData, importUserData } from "@/utils/dataManager";
+import { disableAutoBackup, enableAutoBackup, exportUserData, getAutoBackup, importUserData } from "@/utils/dataManager";
+import { useAudio } from "@/contexts/AudioContext";
 
 interface SettingsModalProps {
   visible: boolean;
@@ -99,6 +100,39 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const activeReciter = RECITERS_LIST.find((r) => r.id === reciterId);
 
   const [cacheSize, setCacheSize] = useState<string>("0 MB");
+  const { downloadSurah, downloadProgress } = useAudio();
+  const [bulk, setBulk] = useState<{ done: number } | null>(null);
+  const bulkCancel = React.useRef(false);
+  const [autoBackup, setAutoBackup] = useState<{ last: number } | null>(null);
+
+  React.useEffect(() => {
+    if (visible) getAutoBackup().then((c) => setAutoBackup(c ? { last: c.last } : null));
+  }, [visible]);
+
+  const downloadAll = async () => {
+    bulkCancel.current = false;
+    setBulk({ done: 0 });
+    for (let n = 1; n <= 114 && !bulkCancel.current; n++) {
+      await downloadSurah(n);
+      setBulk({ done: n });
+    }
+    setBulk(null);
+    updateCacheSize();
+  };
+
+  const toggleAutoBackup = async (on: boolean) => {
+    try {
+      if (on) {
+        const ok = await enableAutoBackup();
+        if (ok) setAutoBackup({ last: Date.now() });
+      } else {
+        await disableAutoBackup();
+        setAutoBackup(null);
+      }
+    } catch {
+      setDataStatus({ type: "error", msg: "تعذّر تفعيل النسخ التلقائي" });
+    }
+  };
 
   React.useEffect(() => {
     updateCacheSize();
@@ -507,6 +541,20 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     <Text style={{ color: colors.error, fontFamily: "IBMPlexSansArabic_600SemiBold", fontSize: 12 }}>مسح الكاش</Text>
                   </Pressable>
                 </View>
+                {Platform.OS !== "web" && (
+                  <Pressable
+                    onPress={bulk ? () => { bulkCancel.current = true; } : downloadAll}
+                    style={[dataActionBtn, { backgroundColor: colors.gold + "18", borderColor: colors.gold + "40", marginTop: 12 }]}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name={bulk ? "close-circle-outline" : "download-outline"} size={20} color={colors.gold} />
+                    <Text style={{ color: colors.gold, fontFamily: "IBMPlexSansArabic_600SemiBold", fontSize: 13 }}>
+                      {bulk
+                        ? `جارٍ التحميل ${bulk.done} / 114${downloadProgress ? ` (${Math.round(downloadProgress.percent)}%)` : ""} — اضغط للإيقاف`
+                        : "تحميل القرآن كاملًا للاستماع دون اتصال"}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             </>
           )}
@@ -538,6 +586,28 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </Text>
                 </Pressable>
               </View>
+
+              {Platform.OS === "android" && (
+                <>
+                  <Text style={s.sectionTitle}>نسخة احتياطية تلقائية</Text>
+                  <View style={[s.toggleGroup, { padding: 16, gap: 10 }]}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Switch
+                        value={!!autoBackup}
+                        onValueChange={toggleAutoBackup}
+                        trackColor={{ false: colors.bgDark, true: colors.gold + "80" }}
+                        thumbColor={autoBackup ? colors.gold : colors.textMuted}
+                      />
+                      <Text style={[s.toggleLabel, { color: colors.textPrimary }]}>حفظ نسخة كل أسبوع في مجلد تختاره</Text>
+                    </View>
+                    {autoBackup && (
+                      <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: "auto" }}>
+                        آخر نسخة: {new Date(autoBackup.last).toLocaleDateString("ar-TN")}
+                      </Text>
+                    )}
+                  </View>
+                </>
+              )}
 
               <Text style={s.sectionTitle}>استيراد البيانات</Text>
               <View style={[s.toggleGroup, { padding: 16, gap: 12 }]}>

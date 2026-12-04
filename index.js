@@ -1,6 +1,9 @@
-// Native entry: the app, plus the task that draws the Android home-screen widgets.
+// App entry. On Android it also registers the task that draws the home-screen widgets.
+import { Platform } from "react-native";
 import "expo-router/entry";
-import { registerWidgetTaskHandler } from "react-native-android-widget";
-import { widgetTaskHandler } from "./widgets/task-handler";
 
-registerWidgetTaskHandler(widgetTaskHandler);
+if (Platform.OS === "android") {
+  const { registerWidgetTaskHandler } = require("react-native-android-widget");
+  const { widgetTaskHandler } = require("./widgets/task-handler");
+  registerWidgetTaskHandler(widgetTaskHandler);
+}

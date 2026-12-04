@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useSurface } from "@/utils/useSurface";
 import { SURAHS } from "@/constants/quranData";
 import { EDITIONS, fetchEditionSurah } from "@/utils/quranTexts";
+import { HIGHLIGHTS, useAnnotations, verseKey, type HighlightColor } from "@/utils/annotations";
 
 function TafsirContent({ surahNum, verseNum, colors, arabicFont }: {
   surahNum: number; verseNum: number;
@@ -16,6 +17,10 @@ function TafsirContent({ surahNum, verseNum, colors, arabicFont }: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const verseText = SURAHS.find(s => s.number === surahNum)?.verses.find(v => v.number === verseNum)?.text ?? "";
+  const { map, update } = useAnnotations();
+  const ann = map[verseKey(surahNum, verseNum)];
+  const [draft, setDraft] = useState(ann?.note ?? "");
+  useEffect(() => { setDraft(map[verseKey(surahNum, verseNum)]?.note ?? ""); }, [surahNum, verseNum]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setLoading(true);
@@ -32,6 +37,27 @@ function TafsirContent({ surahNum, verseNum, colors, arabicFont }: {
       <Text style={{ fontSize: 22, textAlign: "auto", lineHeight: 40, color: colors.textPrimary, fontFamily: arabicFont }}>
         {verseText}
       </Text>
+      <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+        <Text style={{ color: colors.textMuted, fontSize: 13 }}>تظليل</Text>
+        {(Object.keys(HIGHLIGHTS) as HighlightColor[]).map((c) => (
+          <Pressable
+            key={c}
+            onPress={() => update(surahNum, verseNum, { color: ann?.color === c ? null : c })}
+            accessibilityRole="button"
+            accessibilityLabel={`تظليل ${HIGHLIGHTS[c].label}`}
+            style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: HIGHLIGHTS[c].bg, borderWidth: ann?.color === c ? 2 : 1, borderColor: ann?.color === c ? colors.gold : colors.border }}
+          />
+        ))}
+      </View>
+      <TextInput
+        value={draft}
+        onChangeText={setDraft}
+        onBlur={() => update(surahNum, verseNum, { note: draft })}
+        placeholder="ملاحظتي على هذه الآية..."
+        placeholderTextColor={colors.textMuted}
+        multiline
+        style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10, minHeight: 56, color: colors.textPrimary, textAlign: "auto", fontSize: 15 }}
+      />
       <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
       {loading
         ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 20 }} />
