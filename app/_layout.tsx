@@ -14,7 +14,7 @@ import { Stack } from "expo-router";
 import { LocaleDirContext } from "@react-navigation/native";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
-import { I18nManager, Platform } from "react-native";
+import { AppState, I18nManager, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -22,6 +22,8 @@ import { BookmarksProvider } from "@/contexts/BookmarksContext";
 import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { MasteryProvider, useMastery } from "@/contexts/MasteryContext";
 import { AudioProvider } from "@/contexts/AudioContext";
+import { usePrayerSettings } from "@/utils/prayerSettings";
+import { reschedulePrayerAlerts } from "@/utils/prayerNotifications";
 import { scheduleSmartNotification, countDueVerses } from "@/utils/notifications";
 
 SplashScreen.preventAutoHideAsync();
@@ -49,6 +51,17 @@ function NotificationScheduler() {
   useEffect(() => {
     scheduleSmartNotification(notifEnabled, notifHour, notifMinute, countDueVerses(masteryMap));
   }, [notifEnabled, notifHour, notifMinute, masteryMap]);
+
+  // Prayer alerts are planned a week ahead, so they are renewed on every launch and return to the app.
+  const { settings: prayer, loaded } = usePrayerSettings();
+  useEffect(() => {
+    if (!loaded) return;
+    reschedulePrayerAlerts(prayer).catch(() => {});
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "active") reschedulePrayerAlerts(prayer).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [prayer, loaded]);
   return null;
 }
 
@@ -73,6 +86,7 @@ function RootLayoutNav() {
             }}
         />
         <Stack.Screen name="review" options={{ headerShown: true }} />
+        <Stack.Screen name="prayer" options={{ headerShown: false }} />
       </Stack>
     </LocaleDirContext.Provider>
   );

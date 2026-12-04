@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useSurface } from "@/utils/useSurface";
 import { useTopPadding } from "@/utils/layout";
 import { useSettings } from "@/contexts/SettingsContext";
@@ -25,6 +25,9 @@ import { useMastery } from "@/contexts/MasteryContext";
 import { SURAHS } from "@/constants/quranData";
 import { PAGE_STARTS } from "@/constants/pageStarts";
 import { HIZB_START } from "@/constants/quranMeta";
+import { pageOf } from "@/utils/pages";
+import { parseRef } from "@/utils/searchRef";
+import { highlightWords, searchVerses } from "@/utils/arabicSearch";
 import { JumpModal } from "@/components/JumpModal";
 import { TafsirSheet } from "@/components/TafsirSheet";
 
@@ -64,18 +67,6 @@ HIZB_START.forEach((h, i) => HIZB_AT.set(`${h.surah}:${h.verse}`, i + 1));
 
 function cmp(a: readonly [number, number], b: readonly [number, number]) {
   return a[0] - b[0] || a[1] - b[1];
-}
-
-/** 1-based page that contains a verse. */
-function pageOf(surah: number, verse: number): number {
-  let lo = 0;
-  let hi = TOTAL_PAGES - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (cmp(PAGE_STARTS[mid], [surah, verse]) <= 0) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo + 1;
 }
 
 function juzAt(surah: number, verse: number): number {
@@ -135,34 +126,6 @@ function getPage(p: number): PageData {
   const data = { number: p, surahNumber: startSurah, juz: juzAt(startSurah, startVerse), entries };
   PAGE_CACHE.set(p, data);
   return data;
-}
-
-/** Splits a verse around every occurrence of `query` (diacritics ignored). */
-function splitHighlight(text: string, query: string): { text: string; hit: boolean }[] {
-  if (!query) return [{ text, hit: false }];
-  const map: number[] = [];
-  let stripped = "";
-  for (let i = 0; i < text.length; i++) {
-    if (!/[\u064B-\u065F\u0670]/.test(text[i])) {
-      map.push(i);
-      stripped += text[i];
-    }
-  }
-  const out: { text: string; hit: boolean }[] = [];
-  let last = 0;
-  let from = 0;
-  for (;;) {
-    const at = stripped.indexOf(query, from);
-    if (at < 0) break;
-    const a = map[at];
-    const b = at + query.length < map.length ? map[at + query.length] : text.length;
-    if (a > last) out.push({ text: text.slice(last, a), hit: false });
-    out.push({ text: text.slice(a, b), hit: true });
-    last = b;
-    from = at + query.length;
-  }
-  if (last < text.length) out.push({ text: text.slice(last), hit: false });
-  return out.length ? out : [{ text, hit: false }];
 }
 
 // ── Page pieces ──────────────────────────────────────────────────────────────
@@ -232,7 +195,7 @@ function VerseRun({
             onPress={() => onVersePress(entry.surahNumber, v.verseNumber)}
             onLongPress={() => onVerseLongPress(entry.surahNumber, v.verseNumber)}
           >
-            {splitHighlight(v.text, query).map((seg, i) =>
+            {(query ? highlightWords(v.text, query).map((w) => ({ text: w.text, hit: w.hit })) : [{ text: v.text, hit: false }]).map((seg, i) =>
               seg.hit ? (
                 <Text key={i} style={{ backgroundColor: colors.gold + "40", color: colors.textPrimary }}>{seg.text}</Text>
               ) : (
@@ -367,53 +330,62 @@ export default function MushafScreen() {
     setSpread(s => Math.min(Math.max(s + dir, 0), TOTAL_SPREADS - 1));
   }, []);
 
-  // Restore the last position, or open the target chosen elsewhere in the app.
-  useEffect(() => {
-    (async () => {
-      try {
-        const jump = await AsyncStorage.getItem(MUSHAF_JUMP_TARGET);
-        if (jump) {
-          await AsyncStorage.removeItem(MUSHAF_JUMP_TARGET);
-          const { type, num } = JSON.parse(jump);
-          if (type === "surah") goToPage(pageOf(num, 1));
-          else if (type === "juz") goToPage(pageOf(HIZB_START[(num - 1) * 2].surah, HIZB_START[(num - 1) * 2].verse));
-          else if (type === "hizb") goToPage(pageOf(HIZB_START[num - 1].surah, HIZB_START[num - 1].verse));
-          showToast(`الانتقال إلى ${type === "surah" ? "سورة" : type === "juz" ? "جزء" : "حزب"} ${num}`);
-        } else {
-          const stored = await AsyncStorage.getItem(MUSHAF_POS_KEY);
-          const saved = stored ? JSON.parse(stored) : null;
-          if (saved && typeof saved.spread === "number") {
-            setSpread(Math.min(Math.max(saved.spread, 0), TOTAL_SPREADS - 1));
+  // Restore the last position, or open the target chosen elsewhere in the app (search, home...).
+  const restored = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        try {
+          const jump = await AsyncStorage.getItem(MUSHAF_JUMP_TARGET);
+          if (jump) {
+            await AsyncStorage.removeItem(MUSHAF_JUMP_TARGET);
+            const { type, num } = JSON.parse(jump);
+            if (type === "surah") goToPage(pageOf(num, 1));
+            else if (type === "page") goToPage(num);
+            else if (type === "juz") goToPage(pageOf(HIZB_START[(num - 1) * 2].surah, HIZB_START[(num - 1) * 2].verse));
+            else if (type === "hizb") goToPage(pageOf(HIZB_START[num - 1].surah, HIZB_START[num - 1].verse));
+            showToast(`الانتقال إلى ${type === "surah" ? "سورة" : type === "page" ? "صفحة" : type === "juz" ? "جزء" : "حزب"} ${num}`);
+          } else if (!restored.current) {
+            const stored = await AsyncStorage.getItem(MUSHAF_POS_KEY);
+            const saved = stored ? JSON.parse(stored) : null;
+            if (saved && typeof saved.spread === "number") {
+              setSpread(Math.min(Math.max(saved.spread, 0), TOTAL_SPREADS - 1));
+            }
           }
-        }
-      } catch {}
-      ready.current = true;
-    })();
-  }, [goToPage, showToast]);
+        } catch {}
+        restored.current = true;
+        ready.current = true;
+      })();
+    }, [goToPage, showToast]),
+  );
 
   useEffect(() => {
     if (!ready.current) return;
     AsyncStorage.setItem(MUSHAF_POS_KEY, JSON.stringify({ spread })).catch(() => {});
   }, [spread]);
 
-  // Search: every page holding the text.
+  // Search: references (2:255, صفحة 50, سورة الكهف) jump straight there; text searches list every page holding it.
   useEffect(() => {
     if (!query) {
       setMatchPages([]);
       setCurrentMatchIdx(0);
       return;
     }
-    const pages: number[] = [];
-    for (let p = 1; p <= TOTAL_PAGES; p++) {
-      const hit = getPage(p).entries.some(
-        e => e.type === "verses" && e.verses.some(v => stripDiacritics(v.text).includes(query)),
-      );
-      if (hit) pages.push(p);
+    const ref = parseRef(searchQuery);
+    if (ref) {
+      setMatchPages([]);
+      if (ref.type === "verse") goToPage(pageOf(ref.surah, ref.verse));
+      else if (ref.type === "surah") goToPage(pageOf(ref.surah, 1));
+      else if (ref.type === "page") goToPage(ref.page);
+      else if (ref.type === "juz") goToPage(pageOf(HIZB_START[(ref.juz - 1) * 2].surah, HIZB_START[(ref.juz - 1) * 2].verse));
+      else goToPage(pageOf(HIZB_START[ref.hizb - 1].surah, HIZB_START[ref.hizb - 1].verse));
+      return;
     }
+    const pages = [...new Set(searchVerses(searchQuery).map((h) => pageOf(h.surahNumber, h.verseNumber)))];
     setMatchPages(pages);
     setCurrentMatchIdx(0);
     if (pages.length > 0) goToPage(pages[0]);
-  }, [query, goToPage]);
+  }, [query, searchQuery, goToPage]);
 
   const goToMatch = useCallback((dir: 1 | -1) => {
     if (matchPages.length === 0) return;
@@ -468,6 +440,7 @@ export default function MushafScreen() {
   const pages = [firstPage, firstPage + 1].filter(p => p <= TOTAL_PAGES);
   const searchMatchLabel = matchPages.length === 0 ? "لا نتائج" : `${currentMatchIdx + 1} / ${matchPages.length}`;
 
+  const highlightQuery = query && !parseRef(searchQuery) ? searchQuery.trim() : "";
   const pageEl = (p: number, scrollable: boolean) => (
     <MushafPage
       key={p}
@@ -478,7 +451,7 @@ export default function MushafScreen() {
       fontSize={fontSize}
       lineHeight={lineHeight}
       masteryMap={masteryMap}
-      query={query}
+      query={highlightQuery}
       onVersePress={onVersePress}
       onVerseLongPress={handleVerseAction}
     />

@@ -19,7 +19,13 @@ import { useSurface } from "@/utils/useSurface";
 import { SURAH_NAME_FONT } from "@/constants/themes";
 import { dueBlocks } from "@/utils/srs";
 import { loadReviews } from "@/utils/reviews";
+import { NextPrayerCard } from "@/components/NextPrayerCard";
 import { highlightWords, searchVerses, textMatches } from "@/utils/arabicSearch";
+import { searchByRoot, searchFuzzy, suggestWords } from "@/utils/wordSearch";
+import { parseRef, type Ref } from "@/utils/searchRef";
+import { juzOf, pageOf } from "@/utils/pages";
+import { downloadEdition, kindForLang, searchEdition, type EditionKind } from "@/utils/editionSearch";
+import { useAudio } from "@/contexts/AudioContext";
 import { surahsInJuz } from "@/utils/quranIndex";
 import { useIsWide, useTopPadding } from "@/utils/layout";
 import { openRandomSurah } from "@/utils/navigation";
@@ -47,21 +53,22 @@ interface VerseResult {
   surahNameArabic: string;
   verseNumber: number;
   verseText: string | null;
+  /** Matching translation/tafsir text, for searches inside those. */
+  note?: string;
 }
+
+type SearchScope = "quran" | "root" | "translation" | "tafsir";
+const SCOPES: { key: SearchScope; label: string }[] = [
+  { key: "quran", label: "القرآن" },
+  { key: "root", label: "بالجذر" },
+  { key: "translation", label: "الترجمة" },
+  { key: "tafsir", label: "التفسير" },
+];
 
 interface LastSurahData {
   surahNumber: number;
   surahName: string;
   progress: number;
-}
-
-function parseVerseQuery(query: string): { surahNum: number; verseNum: number } | null {
-  const match = query.trim().match(/^(\d+)[.\s:،,](\d+)$/);
-  if (!match) return null;
-  const s = parseInt(match[1], 10);
-  const v = parseInt(match[2], 10);
-  if (s < 1 || s > 114 || v < 1) return null;
-  return { surahNum: s, verseNum: v };
 }
 
 function getVerseOfDay(): { surahNumber: number; verseNumber: number } {
@@ -253,6 +260,7 @@ function SurahCard({ surah, onPress, onLongPress, isPinned, colors }: {
 }
 
 function VerseResultCard({ result, colors, arabicFont, query }: { result: VerseResult; colors: ReturnType<typeof useSettings>["colors"]; arabicFont?: string; query: string }) {
+  const { play } = useAudio();
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/surah/[id]", params: { id: String(result.surahNumber), verse: String(result.verseNumber) } })}
@@ -263,6 +271,16 @@ function VerseResultCard({ result, colors, arabicFont, query }: { result: VerseR
           <Text style={[styles.verseRefText, { color: colors.gold }]}>{result.surahNumber}:{result.verseNumber}</Text>
         </View>
         <Text style={[styles.verseCardName, { color: colors.textPrimary }]}>{result.surahNameArabic}</Text>
+        <Text style={[styles.verseCardPage, { color: colors.textMuted }]}>ص {pageOf(result.surahNumber, result.verseNumber)}</Text>
+        <Pressable
+          onPress={(e) => { e.stopPropagation(); play(result.surahNumber, result.verseNumber).catch(() => {}); }}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="استماع"
+          style={styles.verseCardPlay}
+        >
+          <Ionicons name="play-circle-outline" size={22} color={colors.gold} />
+        </Pressable>
       </View>
       {result.verseText
         ? (
@@ -276,6 +294,9 @@ function VerseResultCard({ result, colors, arabicFont, query }: { result: VerseR
         )
         : <Text style={[styles.verseCardMissing, { color: colors.textSecondary }]}>الآية {result.verseNumber}</Text>
       }
+      {result.note ? (
+        <Text style={[styles.verseCardNote, { color: colors.textSecondary }]} numberOfLines={4}>{result.note}</Text>
+      ) : null}
       <View style={styles.verseCardNav}>
         <Ionicons name="arrow-back-outline" size={13} color={colors.gold} />
         <Text style={[styles.verseCardNavText, { color: colors.gold }]}>اقرأ في السورة</Text>
@@ -286,7 +307,7 @@ function VerseResultCard({ result, colors, arabicFont, query }: { result: VerseR
 
 export default function QuranScreen() {
   const paper = useSurface();
-  const { colors, arabicFontFamily, showVerseOfDay } = useSettings();
+  const { colors, arabicFontFamily, showVerseOfDay, translationLang } = useSettings();
   const { masteryMap } = useMastery();
   const { blocks } = useBookmarks();
   const [search, setSearch] = useState("");
@@ -303,6 +324,12 @@ export default function QuranScreen() {
   const [revelationFilter, setRevelationFilter] = useState<"all" | "mecquoise" | "médinoise">("all");
   const [juzPickerOpen, setJuzPickerOpen] = useState(false);
   const [visibleResults, setVisibleResults] = useState(RESULTS_PAGE);
+  const [scope, setScope] = useState<SearchScope>("quran");
+  const [surahFilter, setSurahFilter] = useState<number | null>(null);
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [surahPickerOpen, setSurahPickerOpen] = useState(false);
+  const [edition, setEdition] = useState<{ status: "idle" | "loading" | "missing" | "downloading" | "error" | "ready"; hits: VerseResult[] }>({ status: "idle", hits: [] });
+  const [editionKey, setEditionKey] = useState(0);
 
   const topPadding = useTopPadding();
   const isWide = useIsWide();
@@ -402,10 +429,60 @@ export default function QuranScreen() {
     return BUILT_IN_DUAS[dayOfYear % BUILT_IN_DUAS.length];
   }, []);
 
-  const { mode, filteredSurahs, verseResults } = useMemo<{
-    mode: SearchMode; filteredSurahs: Surah[]; verseResults: VerseResult[];
+  const mineSet = useMemo(() => {
+    const set = new Set<string>();
+    blocks.forEach((b) => b.verses.forEach((v) => set.add(`${b.surahNumber}:${v.number}`)));
+    return set;
+  }, [blocks]);
+
+  const editionKind: EditionKind | null = scope === "tafsir" ? "tafsir" : scope === "translation" ? kindForLang(translationLang) : null;
+
+  // Translation / tafsir search runs on the texts saved on the device.
+  React.useEffect(() => {
+    const q = search.trim();
+    if (!editionKind || q.length < 3) {
+      setEdition({ status: "idle", hits: [] });
+      return;
+    }
+    let alive = true;
+    setEdition((e) => ({ ...e, status: "loading" }));
+    searchEdition(editionKind, q)
+      .then((hits) => {
+        if (!alive) return;
+        if (hits === null) setEdition({ status: "missing", hits: [] });
+        else {
+          setEdition({
+            status: "ready",
+            hits: hits.map((h) => ({
+              surahNumber: h.surahNumber,
+              surahNameArabic: SURAHS[h.surahNumber - 1].nameArabic,
+              verseNumber: h.verseNumber,
+              verseText: SURAHS[h.surahNumber - 1].verses[h.verseNumber - 1].text,
+              note: h.text,
+            })),
+          });
+        }
+      })
+      .catch(() => alive && setEdition({ status: "error", hits: [] }));
+    return () => { alive = false; };
+  }, [editionKind, search, editionKey]);
+
+  const startDownload = useCallback(async () => {
+    if (!editionKind) return;
+    setEdition({ status: "downloading", hits: [] });
+    try {
+      await downloadEdition(editionKind);
+      setEditionKey((k) => k + 1);
+    } catch {
+      setEdition({ status: "error", hits: [] });
+    }
+  }, [editionKind]);
+
+  const { mode, filteredSurahs, verseResults, ref, corrected } = useMemo<{
+    mode: SearchMode; filteredSurahs: Surah[]; verseResults: VerseResult[]; ref: Ref | null; corrected: string | null;
   }>(() => {
     const q = search.trim();
+    const none = { ref: null, corrected: null };
 
     if (q === "") {
       const inJuz = juzFilter ? new Set(surahsInJuz(juzFilter)) : null;
@@ -414,52 +491,64 @@ export default function QuranScreen() {
           (!inJuz || inJuz.has(s.number)) &&
           (revelationFilter === "all" || SURAH_TYPE[s.number] === revelationFilter),
       );
-      return { mode: "surahs", filteredSurahs: list, verseResults: [] };
+      return { mode: "surahs", filteredSurahs: list, verseResults: [], ...none };
     }
 
-    const parsed = parseVerseQuery(q);
-    if (parsed) {
-      const surah = SURAHS.find((s) => s.number === parsed.surahNum);
-      if (!surah) return { mode: "surahs", filteredSurahs: [], verseResults: [] };
-      const verseData = surah.verses.find((v) => v.number === parsed.verseNum);
-      return {
-        mode: "verse", filteredSurahs: [],
-        verseResults: [{
-          surahNumber: surah.number,
-          surahNameArabic: surah.nameArabic,
-          verseNumber: parsed.verseNum,
-          verseText: verseData ? verseData.text : null,
-        }],
-      };
+    const toResult = (surahNumber: number, verseNumber: number): VerseResult => ({
+      surahNumber,
+      surahNameArabic: SURAHS[surahNumber - 1].nameArabic,
+      verseNumber,
+      verseText: SURAHS[surahNumber - 1].verses[verseNumber - 1]?.text ?? null,
+    });
+    const keep = (h: { surahNumber: number; verseNumber: number }) =>
+      (!juzFilter || juzOf(h.surahNumber, h.verseNumber) === juzFilter) &&
+      (!surahFilter || h.surahNumber === surahFilter) &&
+      (!onlyMine || mineSet.has(`${h.surahNumber}:${h.verseNumber}`));
+
+    // "Go to" queries: 2:255, البقرة 255, سورة الكهف, صفحة 50, جزء 5, حزب 3.
+    const target = parseRef(q);
+    if (target?.type === "verse") {
+      return { mode: "verse", filteredSurahs: [], verseResults: [toResult(target.surah, target.verse)], ref: null, corrected: null };
     }
+    if (target?.type === "surah") {
+      return { mode: "surahs", filteredSurahs: [SURAHS[target.surah - 1]], verseResults: [], ref: null, corrected: null };
+    }
+    if (target) return { mode: "surahs", filteredSurahs: [], verseResults: [], ref: target, corrected: null };
 
     const num = parseInt(q, 10);
-    if (!isNaN(num) && num >= 1 && num <= 114) {
+    if (!isNaN(num) && num >= 1 && num <= 114 && /^\d+$/.test(q)) {
       const surah = SURAHS.find((s) => s.number === num);
-      return { mode: "surahs", filteredSurahs: surah ? [surah] : [], verseResults: [] };
+      return { mode: "surahs", filteredSurahs: surah ? [surah] : [], verseResults: [], ...none };
+    }
+
+    if (scope === "translation" || scope === "tafsir") {
+      return { mode: "surahs", filteredSurahs: [], verseResults: edition.hits.filter(keep), ...none };
     }
 
     // Arabic search ignores vowel marks and letter variants (see utils/arabicSearch).
     const isArabicSearch = /[\u0600-\u06FF]/.test(q);
     if (isArabicSearch && q.length >= 2) {
-      const surahMatches = SURAHS.filter((s) => textMatches(s.nameArabic, q));
-      const verseMatches: VerseResult[] = searchVerses(q).map((h) => {
-        const surah = SURAHS[h.surahNumber - 1];
-        return {
-          surahNumber: h.surahNumber,
-          surahNameArabic: surah.nameArabic,
-          verseNumber: h.verseNumber,
-          verseText: surah.verses[h.verseNumber - 1].text,
-        };
-      });
-      return { mode: "surahs", filteredSurahs: surahMatches, verseResults: verseMatches };
+      const surahMatches = scope === "quran" ? SURAHS.filter((s) => textMatches(s.nameArabic, q)) : [];
+      let hits = scope === "root" ? searchByRoot(q) : searchVerses(q);
+      let fixed: string | null = null;
+      if (hits.length === 0 && scope === "quran") {
+        const fuzzy = searchFuzzy(q);
+        if (fuzzy) {
+          hits = fuzzy.hits;
+          fixed = fuzzy.corrected;
+        }
+      }
+      return { mode: "surahs", filteredSurahs: surahMatches, verseResults: hits.filter(keep).map((h) => toResult(h.surahNumber, h.verseNumber)), ref: null, corrected: fixed };
     }
 
-    const matched = SURAHS.filter(
-      (s) => s.nameTranslit.toLowerCase().includes(q.toLowerCase())
-    );
-    return { mode: "surahs", filteredSurahs: matched, verseResults: [] };
-  }, [search, juzFilter, revelationFilter]);
+    const matched = SURAHS.filter((s) => s.nameTranslit.toLowerCase().includes(q.toLowerCase()));
+    return { mode: "surahs", filteredSurahs: matched, verseResults: [], ...none };
+  }, [search, juzFilter, revelationFilter, scope, surahFilter, onlyMine, mineSet, edition.hits]);
+
+  const suggestions = useMemo(
+    () => (scope === "quran" && /[\u0600-\u06FF]/.test(search) ? suggestWords(search) : []),
+    [scope, search],
+  );
 
   const showFilters = search.trim() === "";
 
@@ -517,6 +606,8 @@ export default function QuranScreen() {
               </Pressable>
             )}
 
+            {showFilters && <NextPrayerCard />}
+
             {showFilters && showVerseOfDay && !vodDismissed && (
               <View style={styles.vodContainer}>
                 <VerseOfDayWidget
@@ -565,6 +656,62 @@ export default function QuranScreen() {
               />
               <Ionicons name="search" size={16} color={colors.textMuted} />
             </View>
+
+            {!showFilters && (
+              <>
+                <View style={styles.scopeRow}>
+                  {SCOPES.map((sc) => {
+                    const active = scope === sc.key;
+                    return (
+                      <Pressable
+                        key={sc.key}
+                        onPress={() => { setScope(sc.key); setVisibleResults(RESULTS_PAGE); }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={[styles.filterChip, paper.surface("soft"), active && { borderColor: colors.gold, backgroundColor: colors.gold + "26" }]}
+                      >
+                        <Text style={[styles.filterChipText, { color: active ? colors.gold : colors.textSecondary }]}>{sc.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={styles.scopeRow}>
+                  <Pressable
+                    onPress={() => (juzFilter ? setJuzFilter(null) : setJuzPickerOpen(true))}
+                    style={[styles.filterChip, paper.surface("soft"), !!juzFilter && { borderColor: colors.gold, backgroundColor: colors.gold + "26" }]}
+                  >
+                    <Text style={[styles.filterChipText, { color: juzFilter ? colors.gold : colors.textSecondary }]}>{juzFilter ? `الجزء ${juzFilter}` : "الجزء"}</Text>
+                    <Ionicons name={juzFilter ? "close" : "chevron-down"} size={14} color={juzFilter ? colors.gold : colors.textSecondary} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => (surahFilter ? setSurahFilter(null) : setSurahPickerOpen(true))}
+                    style={[styles.filterChip, paper.surface("soft"), !!surahFilter && { borderColor: colors.gold, backgroundColor: colors.gold + "26" }]}
+                  >
+                    <Text style={[styles.filterChipText, { color: surahFilter ? colors.gold : colors.textSecondary }]}>
+                      {surahFilter ? SURAHS[surahFilter - 1].nameArabic : "السورة"}
+                    </Text>
+                    <Ionicons name={surahFilter ? "close" : "chevron-down"} size={14} color={surahFilter ? colors.gold : colors.textSecondary} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setOnlyMine((v) => !v)}
+                    accessibilityState={{ selected: onlyMine }}
+                    style={[styles.filterChip, paper.surface("soft"), onlyMine && { borderColor: colors.gold, backgroundColor: colors.gold + "26" }]}
+                  >
+                    <Text style={[styles.filterChipText, { color: onlyMine ? colors.gold : colors.textSecondary }]}>ضمن حفظي</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+
+            {suggestions.length > 0 && searchFocused && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestRow} keyboardShouldPersistTaps="handled">
+                {suggestions.map((sg) => (
+                  <Pressable key={sg} onPress={() => { setSearch(sg); addSearchHistory(sg); }} style={[styles.filterChip, paper.surface("soft")]}>
+                    <Text style={[styles.filterChipText, { color: colors.textPrimary }]}>{sg}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
 
             {showFilters && (
               <View style={styles.filterRow}>
@@ -617,6 +764,26 @@ export default function QuranScreen() {
               </Pressable>
             </Modal>
 
+            <Modal visible={surahPickerOpen} transparent animationType="fade" onRequestClose={() => setSurahPickerOpen(false)}>
+              <Pressable style={styles.juzOverlay} onPress={() => setSurahPickerOpen(false)}>
+                <Pressable style={[styles.juzSheet, paper.surface("strong"), { maxHeight: "75%" }]} onPress={() => {}}>
+                  <Text style={[styles.juzTitle, { color: colors.textPrimary }]}>اختر السورة</Text>
+                  <ScrollView>
+                    {SURAHS.map((su) => (
+                      <Pressable
+                        key={su.number}
+                        onPress={() => { setSurahFilter(su.number); setSurahPickerOpen(false); }}
+                        style={{ paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, flexDirection: "row-reverse", gap: 10 }}
+                      >
+                        <Text style={{ color: colors.textMuted, width: 30, textAlign: "center" }}>{su.number}</Text>
+                        <Text style={{ color: colors.textPrimary, fontSize: 16 }}>{su.nameArabic}</Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </Pressable>
+              </Pressable>
+            </Modal>
+
             {searchFocused && search.trim() === "" && searchHistory.length > 0 && (
               <View style={styles.searchHistorySection}>
                 <Text style={[styles.searchHistoryLabel, { color: colors.textMuted }]}>عمليات بحث سابقة</Text>
@@ -655,6 +822,47 @@ export default function QuranScreen() {
                   ))}
                 </ScrollView>
               </View>
+            )}
+
+            {ref && (
+              <Pressable
+                onPress={async () => {
+                  const type = ref.type === "page" ? "page" : ref.type;
+                  const num = ref.type === "page" ? ref.page : ref.type === "juz" ? ref.juz : ref.type === "hizb" ? ref.hizb : 0;
+                  await AsyncStorage.setItem("al_hifz_mushaf_jump_target", JSON.stringify({ type, num }));
+                  router.push("/mushaf");
+                }}
+                style={[styles.refCard, { backgroundColor: colors.bgCard, borderColor: colors.gold + "60" }]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="open-outline" size={20} color={colors.gold} />
+                <Text style={{ color: colors.gold, fontSize: 16, fontWeight: "600" }}>
+                  فتح {ref.type === "page" ? `الصفحة ${ref.page}` : ref.type === "juz" ? `الجزء ${ref.juz}` : ref.type === "hizb" ? `الحزب ${ref.hizb}` : ""} في المصحف
+                </Text>
+              </Pressable>
+            )}
+            {corrected && (
+              <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>لا نتائج مطابقة تمامًا، نتائج قريبة من «{corrected}»</Text>
+            )}
+            {scope === "root" && search.trim().length > 0 && verseResults.length > 0 && (
+              <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>نتائج تقريبية بحسب جذر الكلمة</Text>
+            )}
+            {editionKind && search.trim().length >= 3 && edition.status !== "ready" && edition.status !== "idle" && (
+              <View style={[styles.refCard, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
+                {edition.status === "loading" || edition.status === "downloading" ? (
+                  <Text style={{ color: colors.textSecondary }}>{edition.status === "downloading" ? "جارٍ التحميل..." : "جارٍ البحث..."}</Text>
+                ) : (
+                  <Pressable onPress={startDownload} accessibilityRole="button" style={{ flexDirection: "row-reverse", gap: 10, alignItems: "center" }}>
+                    <Ionicons name="cloud-download-outline" size={20} color={colors.gold} />
+                    <Text style={{ color: colors.gold, fontWeight: "600" }}>
+                      {edition.status === "error" ? "تعذّر التحميل، أعد المحاولة" : "حمّل النص للبحث فيه (مرة واحدة، ثم يعمل دون اتصال)"}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+            {editionKind && edition.status === "ready" && edition.hits.length === 0 && (
+              <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>لا نتائج</Text>
             )}
 
             {verseResults.length > 0 && (
@@ -700,7 +908,7 @@ export default function QuranScreen() {
           />
         )}
         ListEmptyComponent={
-          search.trim() !== "" ? (
+          search.trim() !== "" && !ref && verseResults.length === 0 && !(editionKind && edition.status !== "idle" && edition.status !== "ready") ? (
             <View style={styles.emptyState}>
               <Ionicons name="search" size={40} color={colors.textMuted} />
               <Text style={[styles.emptyText, { color: colors.textMuted }]}>لا توجد نتائج</Text>
@@ -858,6 +1066,12 @@ const styles = StyleSheet.create({
   juzCell: { width: 52, height: 44, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   juzCellText: { fontFamily: "IBMPlexSansArabic_600SemiBold", fontSize: 15 },
   verseCardMissing: { fontFamily: "IBMPlexSansArabic_400Regular", fontSize: 14, textAlign: "auto" },
+  verseCardPage: { fontSize: 12 },
+  verseCardPlay: { marginEnd: "auto" },
+  verseCardNote: { fontSize: 13, lineHeight: 20, textAlign: "auto", paddingTop: 4 },
+  refCard: { flexDirection: "row-reverse", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 10, padding: 14, marginHorizontal: 16, marginBottom: 10 },
+  scopeRow: { flexDirection: "row-reverse", gap: 8, paddingHorizontal: 16, paddingBottom: 8, flexWrap: "wrap" },
+  suggestRow: { flexDirection: "row-reverse", gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   verseCardNav: { flexDirection: "row-reverse", alignItems: "center", gap: 4, justifyContent: "flex-end", paddingTop: 2 },
   verseCardNavText: { fontFamily: "IBMPlexSansArabic_600SemiBold", fontSize: 12, textAlign: "auto" },
   emptyState: { alignItems: "center", paddingTop: 60, gap: 12 },

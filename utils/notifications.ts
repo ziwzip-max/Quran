@@ -7,6 +7,8 @@ import { Platform } from "react-native";
 // The session plan says: "based on existing SRS logic in bookmarks.tsx"
 // Looking at bookmarks.tsx (via T004 context) there might be SRS logic there.
 
+const REVIEW_ID = "review-daily";
+
 export async function requestNotificationPermissions() {
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
@@ -25,8 +27,8 @@ export async function scheduleSmartNotification(
 ) {
   if (Platform.OS === "web") return;
 
-  // Clear existing notifications
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  // Only replace the daily review reminder; prayer alerts have their own ids.
+  await Notifications.cancelScheduledNotificationAsync(REVIEW_ID).catch(() => {});
 
   if (!enabled) return;
 
@@ -40,6 +42,7 @@ export async function scheduleSmartNotification(
   };
 
   await Notifications.scheduleNotificationAsync({
+    identifier: REVIEW_ID,
     content,
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,

@@ -14,6 +14,7 @@ export const ALL_DATA_KEYS = [
   "al_hifz_pins",
   "al_hifz_last_surah",
   "al_hifz_search_history",
+  "al_hifz_prayer",
 ];
 
 export interface ExportData {
