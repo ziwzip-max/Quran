@@ -1,0 +1,11 @@
+const store = new Map<string, string>();
+const AsyncStorage = {
+  getItem: async (k: string) => store.get(k) ?? null,
+  setItem: async (k: string, v: string) => void store.set(k, v),
+  removeItem: async (k: string) => void store.delete(k),
+  multiGet: async (keys: string[]) => keys.map((k) => [k, store.get(k) ?? null] as [string, string | null]),
+  multiSet: async (pairs: [string, string][]) => pairs.forEach(([k, v]) => store.set(k, v)),
+  getAllKeys: async () => [...store.keys()],
+  clear: async () => store.clear(),
+};
+export default AsyncStorage;

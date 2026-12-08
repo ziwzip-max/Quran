@@ -8,7 +8,7 @@
     "start": "expo start --web",
     "lint": "eslint .",
     "web:build": "expo export --platform web --output-dir dist && node scripts/web-postbuild.cjs dist",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts && TSX_TSCONFIG_PATH=tests/widgets/tsconfig.json tsx --test tests/widgets/*.test.tsx",
     "typecheck": "tsc --noEmit",
     "android:prebuild": "expo prebuild --platform android --clean",
     "android:bundle-check": "expo export --platform android --output-dir dist-android",

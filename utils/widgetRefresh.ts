@@ -6,6 +6,6 @@ export async function refreshWidgets(): Promise<void> {
   try {
     const { requestWidgetUpdate } = await import("react-native-android-widget");
     const { renderWidget, WIDGET_NAMES } = await import("@/widgets/render");
-    await Promise.all(WIDGET_NAMES.map((widgetName) => requestWidgetUpdate({ widgetName, renderWidget: () => renderWidget(widgetName) })));
+    await Promise.all(WIDGET_NAMES.map((widgetName) => requestWidgetUpdate({ widgetName, renderWidget: (info) => renderWidget(widgetName, info) })));
   } catch {}
 }
