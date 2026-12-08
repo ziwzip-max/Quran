@@ -457,6 +457,7 @@ export default function BookmarksScreen() {
 
       <View style={styles.shortcuts}>
         {([
+          [{ pathname: "/great-verses", params: { cat: "للحفظ والتدبر" } }, "آيات للحفظ", "star-outline"],
           ["/plan", "خطة الحفظ", "map-outline"],
           ["/drill", "التسميع", "mic-outline"],
           ["/progress", "الأهداف", "flame-outline"],
@@ -465,7 +466,7 @@ export default function BookmarksScreen() {
           ["/listen", "اختبار السماع", "headset-outline"],
           ["/playlists", "قائمة الاستماع", "list-outline"],
         ] as const).map(([path, label, icon]) => (
-          <Pressable key={path} onPress={() => router.push(path)} accessibilityRole="button" style={[styles.shortcut, paper.surface("soft")]}>
+          <Pressable key={label} onPress={() => router.push(path)} accessibilityRole="button" style={[styles.shortcut, paper.surface("soft")]}>
             <Ionicons name={icon} size={16} color={colors.gold} />
             <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{label}</Text>
           </Pressable>

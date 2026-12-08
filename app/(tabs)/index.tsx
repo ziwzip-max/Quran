@@ -628,6 +628,7 @@ export default function QuranScreen() {
             {showFilters && (
               <Shortcuts
                 items={[
+                  ["/great-verses", "آيات مختارة", "star-outline"],
                   ["/adhkar", "الأذكار", "sunny-outline"],
                   ["/themes", "المواضيع", "pricetags-outline"],
                   ["/drill", "التسميع", "mic-outline"],

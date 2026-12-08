@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { SURAHS } from "../constants/quranData";
 import { THEMES_INDEX, NAMES_OF_ALLAH } from "../constants/themesIndex";
 import { ADHKAR } from "../constants/adhkarData";
+import { GREAT_VERSES } from "../constants/greatVerses";
+import { VOD_LIST } from "../constants/verseOfDayList";
+import { BUILT_IN_DUAS, EXTRA_DUAS } from "../constants/duaaData";
 import { normalizeText, normalizeQuery } from "../utils/arabicSearch";
 
 const verse = (s: number, v: number) => SURAHS[s - 1]?.verses[v - 1]?.text;
@@ -34,4 +37,37 @@ test("theme references contain their key word", () => {
   ];
   const bad = checks.filter(([s, v, w]) => !has(s, v, w)).map(([s, v, w]) => `${s}:${v} ${w} :: ${normalizeText(verse(s, v))[1]}`);
   assert.deepEqual(bad, []);
+});
+
+
+test("great verses point to existing verses and contain their key word", () => {
+  for (const g of GREAT_VERSES) assert.ok(g.from <= g.to && verse(g.surah, g.from) && verse(g.surah, g.to), `${g.surah}:${g.from}`);
+  const checks: [number, number, string][] = [
+    [2, 255, "كرسيه"], [2, 285, "الرسول"], [59, 22, "الغيب"], [24, 35, "نور"], [57, 3, "الاول"], [6, 59, "مفاتح"],
+    [42, 11, "كمثله"], [3, 190, "خلق"], [39, 67, "قدروا"], [67, 2, "الموت"], [39, 53, "تقنطوا"], [2, 186, "قريب"],
+    [57, 16, "يان"], [50, 16, "الوريد"], [93, 3, "ودعك"], [94, 5, "العسر"], [65, 2, "مخرجا"], [9, 40, "تحزن"],
+    [12, 86, "بثي"], [21, 87, "الظالمين"], [20, 46, "تخافا"], [3, 173, "حسبنا"], [89, 27, "المطمينه"], [2, 156, "راجعون"],
+    [29, 69, "جاهدوا"], [17, 82, "شفا"], [16, 90, "بالعدل"], [49, 13, "اكرمكم"], [13, 11, "يغير"], [99, 7, "ذره"],
+    [103, 2, "خسر"], [17, 23, "احسانا"], [31, 13, "لقمان"], [25, 63, "هونا"], [23, 2, "خاشعون"], [41, 34, "ادفع"],
+    [49, 12, "الظن"], [14, 7, "شكرتم"], [30, 21, "موده"], [6, 162, "صلاتي"], [3, 134, "الغيظ"], [2, 152, "فاذكروني"],
+    [33, 56, "يصلون"], [5, 32, "احيا"], [3, 159, "لنت"], [18, 109, "مدادا"],
+  ];
+  const has = (s: number, v: number, w: string) => normalizeText(verse(s, v)).some((f) => f.includes(normalizeQuery(w)));
+  assert.deepEqual(checks.filter(([s, v, w]) => !has(s, v, w)).map((c) => c.join(":")), []);
+});
+
+test("random-verse list: valid and without duplicates", () => {
+  const keys = VOD_LIST.map((v) => `${v.surahNumber}:${v.verseNumber}`);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const v of VOD_LIST) assert.ok(verse(v.surahNumber, v.verseNumber), `${v.surahNumber}:${v.verseNumber}`);
+  assert.ok(VOD_LIST.length >= 400);
+});
+
+test("duas: unique ids, Quranic ones extracted from their start word", () => {
+  assert.equal(new Set(BUILT_IN_DUAS.map((d) => d.id)).size, BUILT_IN_DUAS.length);
+  for (const d of EXTRA_DUAS) {
+    assert.ok(d.arabic.length > 10, d.id);
+    if (d.id.startsWith("q")) assert.ok(/^(ر|أ|ف)/u.test(d.arabic), `${d.id}: ${d.arabic.slice(0, 20)}`);
+  }
+  assert.ok(BUILT_IN_DUAS.length >= 180);
 });
