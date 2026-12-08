@@ -792,11 +792,11 @@ export default function SurahScreen() {
 
           <View style={[styles.infoGrid, { borderTopWidth: surahInfo?.theme || surahInfo?.virtue ? 1 : 0, borderTopColor: colors.border }]}>
             <View style={[styles.infoCell, { borderColor: colors.border }]}>
-              <Text style={[styles.infoCellNum, { color: colors.gold }]}>{wordCount.toLocaleString("ar")}</Text>
+              <Text style={[styles.infoCellNum, { color: colors.gold }]}>{wordCount.toLocaleString("en-US")}</Text>
               <Text style={[styles.infoCellLabel, { color: colors.textMuted }]}>كلمة</Text>
             </View>
             <View style={[styles.infoCell, { borderColor: colors.border }]}>
-              <Text style={[styles.infoCellNum, { color: colors.gold }]}>{letterCount.toLocaleString("ar")}</Text>
+              <Text style={[styles.infoCellNum, { color: colors.gold }]}>{letterCount.toLocaleString("en-US")}</Text>
               <Text style={[styles.infoCellLabel, { color: colors.textMuted }]}>حرف</Text>
             </View>
             <View style={[styles.infoCell, { borderColor: colors.border }]}>

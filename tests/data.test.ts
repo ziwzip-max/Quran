@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { SURAHS } from "../constants/quranData";
 import { THEMES_INDEX, NAMES_OF_ALLAH } from "../constants/themesIndex";
 import { ADHKAR } from "../constants/adhkarData";
-import { GREAT_VERSES } from "../constants/greatVerses";
+import { GREAT_VERSES, greatVerseOfDay } from "../constants/greatVerses";
 import { VOD_LIST } from "../constants/verseOfDayList";
-import { BUILT_IN_DUAS, EXTRA_DUAS } from "../constants/duaaData";
+import { BUILT_IN_DUAS, EXTRA_DUAS, duaQuranRef } from "../constants/duaaData";
+import { nextFastingDay, prayerHistory } from "../utils/worship";
 import { normalizeText, normalizeQuery } from "../utils/arabicSearch";
 
 const verse = (s: number, v: number) => SURAHS[s - 1]?.verses[v - 1]?.text;
@@ -70,4 +71,27 @@ test("duas: unique ids, Quranic ones extracted from their start word", () => {
     if (d.id.startsWith("q")) assert.ok(/^(ر|أ|ف)/u.test(d.arabic), `${d.id}: ${d.arabic.slice(0, 20)}`);
   }
   assert.ok(BUILT_IN_DUAS.length >= 180);
+});
+
+test("Quranic duas resolve to their surah and verses", () => {
+  assert.deepEqual(duaQuranRef({ source: "سورة طه: 25-28" }), { surah: 20, from: 25, to: 28 });
+  assert.deepEqual(duaQuranRef({ source: "سورة المؤمنون: 109" }), { surah: 23, from: 109, to: 109 });
+  assert.equal(duaQuranRef({ source: "صحيح مسلم" }), null);
+  const quranic = BUILT_IN_DUAS.filter((d) => d.source?.startsWith("سورة"));
+  assert.ok(quranic.length >= 40);
+  for (const d of quranic) {
+    const r = duaQuranRef(d);
+    assert.ok(r, `${d.id}: ${d.source}`);
+    assert.ok(r.to <= SURAHS[r.surah - 1].verses.length, d.id);
+  }
+});
+
+test("home and worship helpers", () => {
+  assert.ok(GREAT_VERSES.includes(greatVerseOfDay(new Date(2026, 0, 1))));
+  assert.notEqual(greatVerseOfDay(new Date(2026, 0, 1)), greatVerseOfDay(new Date(2026, 0, 2)));
+  // Sunday 4 Jan 2026 → Monday is a sunnah fast, said as "tomorrow" (or a closer reason).
+  const label = nextFastingDay(new Date(2026, 0, 4, 12));
+  assert.ok(label && label.length > 0);
+  const log = { "2026-01-03": { fajr: "on_time" as const, isha: "late" as const }, "2026-01-04": { fajr: "on_time" as const } };
+  assert.deepEqual(prayerHistory(log, 3, "2026-01-04"), [0, 2, 1]);
 });

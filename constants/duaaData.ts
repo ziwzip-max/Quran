@@ -1154,3 +1154,14 @@ export const EXTRA_DUAS: Dua[] = [
 ];
 
 BUILT_IN_DUAS.push(...EXTRA_DUAS.filter((d) => !BUILT_IN_DUAS.some((b) => bare(b.arabic) === bare(d.arabic))));
+
+/** Surah and verses of a Quranic dua, read from its source ("سورة طه: 25-28"); null for a Sunnah or added dua. */
+export function duaQuranRef(d: Pick<Dua, "source">): { surah: number; from: number; to: number } | null {
+  const m = d.source?.match(/^سورة\s+(.+?):\s*(\d+)(?:\s*[-–]\s*(\d+))?$/u);
+  if (!m) return null;
+  const name = bare(m[1]);
+  const i = QURAN.findIndex((s) => bare(s.nameArabic.replace(/^سُورَةُ\s*/u, "")) === name);
+  if (i < 0) return null;
+  const from = Number(m[2]);
+  return { surah: i + 1, from, to: m[3] ? Number(m[3]) : from };
+}

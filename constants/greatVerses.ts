@@ -239,3 +239,13 @@ export const GREAT_VERSES: GreatVerse[] = [
     message: "كلمات الله لا تنفد، وطريق لقائه: العمل الصالح الخالص من الشرك.",
   },
 ];
+
+/** Verses already reflected on, stored as "surah:from" keys. */
+export const GREAT_READ_KEY = "al_hifz_great_read";
+export const greatKey = (g: Pick<GreatVerse, "surah" | "from">) => `${g.surah}:${g.from}`;
+
+/** One selected verse per local day, for the home screen. */
+export function greatVerseOfDay(now: Date = new Date()): GreatVerse {
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  return GREAT_VERSES[(day * 7) % GREAT_VERSES.length];
+}
