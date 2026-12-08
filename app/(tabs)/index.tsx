@@ -20,6 +20,7 @@ import { SURAH_NAME_FONT } from "@/constants/themes";
 import { dueBlocks } from "@/utils/srs";
 import { loadReviews } from "@/utils/reviews";
 import { NextPrayerCard } from "@/components/NextPrayerCard";
+import { Shortcuts } from "@/components/Shortcuts";
 import { highlightWords, searchVerses, textMatches } from "@/utils/arabicSearch";
 import { searchByRoot, searchFuzzy, suggestWords } from "@/utils/wordSearch";
 import { parseRef, type Ref } from "@/utils/searchRef";
@@ -624,6 +625,19 @@ export default function QuranScreen() {
             )}
 
             {showFilters && <NextPrayerCard />}
+            {showFilters && (
+              <Shortcuts
+                items={[
+                  ["/adhkar", "الأذكار", "sunny-outline"],
+                  ["/themes", "المواضيع", "pricetags-outline"],
+                  ["/drill", "التسميع", "mic-outline"],
+                  ["/plan", "خطة الحفظ", "map-outline"],
+                  ["/playlists", "الاستماع", "headset-outline"],
+                  ["/tasbih", "السبحة", "ellipse-outline"],
+                  ["/calendar", "التقويم", "calendar-number-outline"],
+                ]}
+              />
+            )}
 
             {showFilters && showVerseOfDay && !vodDismissed && (
               <View style={styles.vodContainer}>

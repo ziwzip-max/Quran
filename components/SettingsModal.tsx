@@ -25,6 +25,7 @@ import {
 } from "@/constants/themes";
 import { disableAutoBackup, enableAutoBackup, exportUserData, getAutoBackup, importUserData } from "@/utils/dataManager";
 import { useAudio } from "@/contexts/AudioContext";
+import { UpdateSection } from "@/components/UpdateCheck";
 
 interface SettingsModalProps {
   visible: boolean;
@@ -44,7 +45,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     setHideVerseNumbers, setShowVerseOfDay, setHighlightActiveVerse,
     setReciterId, setPlaybackRate, setRepeatMode, setShowTajweed, setContinuousPlay, setQiraa, setTranslationLang,
     setNotifEnabled, setNotifHour, setNotifMinute,
-    autoNightMode, setAutoNightMode,
+    autoNightMode, setAutoNightMode, autoNightSource, setAutoNightSource,
     colors, arabicFontFamily,
     reloadFromStorage: reloadSettings,
   } = useSettings();
@@ -242,11 +243,11 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   <Pressable
                     key={t.key}
                     onPress={() => setTheme(t.key)}
-                    disabled={autoNightMode}
+                    disabled={autoNightMode && autoNightSource === "system"}
                     style={[
                       s.themeBtn,
                       theme === t.key && s.themeBtnActive,
-                      autoNightMode && { opacity: 0.5 }
+                      autoNightMode && autoNightSource === "system" && { opacity: 0.5 }
                     ]}
                   >
                     <Ionicons name={t.icon} size={20} color={theme === t.key ? colors.bgDark : colors.textSecondary} />
@@ -263,8 +264,26 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     trackColor={{ false: colors.bgDark, true: colors.gold + "80" }}
                     thumbColor={autoNightMode ? colors.gold : colors.textMuted}
                   />
-                  <Text style={[s.toggleLabel, { color: colors.textPrimary }]}>تبديل تلقائي حسب النظام</Text>
+                  <Text style={[s.toggleLabel, { color: colors.textPrimary }]}>الوضع الليلي التلقائي</Text>
                 </View>
+                {autoNightMode && (
+                  <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                    {([["system", "حسب النظام"], ["time", "حسب الوقت (7 مساءً – 6 صباحًا)"]] as const).map(([k, label]) => (
+                      <Pressable
+                        key={k}
+                        onPress={() => setAutoNightSource(k)}
+                        style={{ borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, borderColor: autoNightSource === k ? colors.gold : colors.border, backgroundColor: autoNightSource === k ? colors.gold + "22" : "transparent" }}
+                      >
+                        <Text style={{ color: autoNightSource === k ? colors.gold : colors.textSecondary, fontSize: 13 }}>{label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+                {autoNightMode && autoNightSource === "time" && (
+                  <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 6, textAlign: "auto" }}>
+                    يُستعمل الثيم المختار نهارًا، والداكن ليلاً (أو الأسود الكامل إن اخترته).
+                  </Text>
+                )}
               </View>
 
               <Text style={s.sectionTitle}>لون التمييز</Text>
@@ -561,6 +580,10 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
           {activeTab === "البيانات" && (
             <>
+              <Text style={s.sectionTitle}>التحديثات</Text>
+              <View style={[s.toggleGroup, { padding: 16 }]}>
+                <UpdateSection />
+              </View>
               <Text style={s.sectionTitle}>النسخ الاحتياطي</Text>
               <View style={[s.toggleGroup, { padding: 16, gap: 12 }]}>
                 <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: "auto", fontFamily: "IBMPlexSansArabic_400Regular", lineHeight: 20 }}>

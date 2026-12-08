@@ -315,6 +315,9 @@ export default function SurahScreen() {
   setArabicFontSizeRef.current = setArabicFontSize;
   const effectiveFontSize = fontSize * getFontSizeMultiplier(arabicFontKey);
   const [isImmersive, setIsImmersive] = useState(false);
+  // Auto-scroll for continuous reading: pixels per second, 0 = off.
+  const [autoScroll, setAutoScroll] = useState(0);
+  const scrollYRef = useRef(0);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [infoExpanded, setInfoExpanded] = useState(false);
   const [tajweedPopup, setTajweedPopup] = useState<{ rule: TajweedRule; word: string } | null>(null);
@@ -326,6 +329,15 @@ export default function SurahScreen() {
   const [jumpToVerseVisible, setJumpToVerseVisible] = useState(false);
   const [jumpToVerseInput, setJumpToVerseInput] = useState("");
   const flatListRef = useRef<FlatList<Verse>>(null);
+  useEffect(() => {
+    if (!autoScroll) return;
+    const step = 50;
+    const id = setInterval(() => {
+      scrollYRef.current += (autoScroll * step) / 1000;
+      flatListRef.current?.scrollToOffset({ offset: scrollYRef.current, animated: false });
+    }, step);
+    return () => clearInterval(id);
+  }, [autoScroll]);
   const paper = useSurface();
 
   // Verses have different heights, so a far-away verse has not been measured yet and
@@ -828,6 +840,15 @@ export default function SurahScreen() {
             </Pressable>
           )}
           <Pressable
+            onPress={() => setAutoScroll(autoScroll ? 0 : 30)}
+            accessibilityRole="button"
+            accessibilityLabel={autoScroll ? "إيقاف التمرير التلقائي" : "تمرير تلقائي"}
+            hitSlop={10}
+            style={[fontBtnStyle, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}
+          >
+            <Ionicons name="arrow-down-circle-outline" size={16} color={autoScroll ? colors.gold : colors.textSecondary} />
+          </Pressable>
+          <Pressable
             onPress={() => setRangeOpen(true)}
             accessibilityRole="button"
             accessibilityLabel="تكرار مقطع"
@@ -895,6 +916,20 @@ export default function SurahScreen() {
           <Text style={[styles.toastText, { color: colors.bgCard }]}>{toast}</Text>
         </View>
       )}
+      {autoScroll > 0 && (
+        <View style={[styles.autoScrollBar, { backgroundColor: colors.bgCard, borderColor: colors.gold + "70" }]}>
+          <Pressable onPress={() => setAutoScroll(Math.max(10, autoScroll - 10))} hitSlop={8} accessibilityLabel="أبطأ">
+            <Ionicons name="remove" size={22} color={colors.textPrimary} />
+          </Pressable>
+          <Text style={{ color: colors.textPrimary, fontSize: 13, minWidth: 70, textAlign: "center" }}>السرعة {autoScroll / 10}</Text>
+          <Pressable onPress={() => setAutoScroll(Math.min(150, autoScroll + 10))} hitSlop={8} accessibilityLabel="أسرع">
+            <Ionicons name="add" size={22} color={colors.textPrimary} />
+          </Pressable>
+          <Pressable onPress={() => setAutoScroll(0)} hitSlop={8} accessibilityLabel="إيقاف التمرير التلقائي">
+            <Ionicons name="pause" size={20} color={colors.gold} />
+          </Pressable>
+        </View>
+      )}
       <FlatList
         ref={flatListRef}
         key={isLandscape ? "landscape" : "portrait"}
@@ -931,6 +966,7 @@ export default function SurahScreen() {
         viewabilityConfigCallbackPairs={viewabilityPairs}
         scrollEventThrottle={16}
         onScrollBeginDrag={() => {
+          if (autoScroll) setAutoScroll(0);
           if (currentKey && !currentKey.startsWith("surah:") && highlightActiveVerse) {
             userDidScroll.current = true;
           }
@@ -938,6 +974,8 @@ export default function SurahScreen() {
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
           const scrollY = contentOffset.y;
+          scrollYRef.current = scrollY;
+          if (autoScroll && contentSize.height - layoutMeasurement.height - scrollY < 2) setAutoScroll(0);
           const totalH = contentSize.height;
           const viewH = layoutMeasurement.height;
           if (totalH > viewH) {
@@ -1421,6 +1459,10 @@ const fontBtnStyle: object = {
 };
 
 const styles = StyleSheet.create({
+  autoScrollBar: {
+    position: "absolute", bottom: 90, alignSelf: "center", zIndex: 20, flexDirection: "row", alignItems: "center", gap: 14,
+    borderWidth: 1, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8,
+  },
   progressBar: {
     position: "absolute",
     top: 0,

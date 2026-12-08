@@ -33,7 +33,7 @@ export function normalizeText(text: string): [string, string] {
   const dropped = foldLetters(text.replace(/ٰ/gu, "").replace(MARKS, ""));
   const asAlif = foldLetters(
     text
-      .replace(/و\p{M}*ٰ/gu, "ا") // وٰ → ا  (صلوٰة → صلاة)
+      .replace(/وٰ/gu, "ا") // bare وٰ is a carrier: صلوٰة → صلاة (وَٰ, as in وَٰلِدَيْن, keeps its waw)
       .replace(/ى\p{M}*ٰ/gu, "ي") // ىٰ → ي  (عَلَىٰ → على)
       .replace(/ٰ/gu, "ا")
       .replace(MARKS, ""),

@@ -11,6 +11,7 @@ import * as Haptics from "expo-haptics";
 import { useSurface } from "@/utils/useSurface";
 import { useTopPadding } from "@/utils/layout";
 import { useSettings } from "@/contexts/SettingsContext";
+import { Shortcuts } from "@/components/Shortcuts";
 import { BUILT_IN_DUAS, DUA_CATEGORIES, Dua, DuaCategory } from "@/constants/duaaData";
 
 const CUSTOM_DUAS_KEY = "al_hifz_dua_custom";
@@ -300,6 +301,14 @@ export default function DuaScreen() {
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>الأدعية</Text>
       </View>
+      <Shortcuts
+        items={[
+          ["/adhkar", "الأذكار", "sunny-outline"],
+          ["/tasbih", "السبحة", "ellipse-outline"],
+          ["/calendar", "التقويم الهجري", "calendar-number-outline"],
+          ["/prayer", "الصلاة", "time-outline"],
+        ]}
+      />
 
       <View style={styles.favFilterRow}>
         <Pressable

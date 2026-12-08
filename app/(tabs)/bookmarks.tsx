@@ -457,10 +457,13 @@ export default function BookmarksScreen() {
 
       <View style={styles.shortcuts}>
         {([
+          ["/plan", "خطة الحفظ", "map-outline"],
+          ["/drill", "التسميع", "mic-outline"],
           ["/progress", "الأهداف", "flame-outline"],
           ["/khatma", "الختمة", "calendar-outline"],
           ["/notes", "ملاحظاتي", "create-outline"],
-          ["/listen", "الاستماع", "headset-outline"],
+          ["/listen", "اختبار السماع", "headset-outline"],
+          ["/playlists", "قائمة الاستماع", "list-outline"],
         ] as const).map(([path, label, icon]) => (
           <Pressable key={path} onPress={() => router.push(path)} accessibilityRole="button" style={[styles.shortcut, paper.surface("soft")]}>
             <Ionicons name={icon} size={16} color={colors.gold} />

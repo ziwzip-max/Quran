@@ -11,6 +11,8 @@ import {
   nearestCity, nextPrayer, placeInfo, qiblaBearing,
 } from "@/utils/prayerTimes";
 import { formatHijri, hijriDate, specialDayOf } from "@/utils/hijri";
+import { useStored } from "@/utils/useStored";
+import { PRAYERS, PRAYER_LOG_KEY, PRAYER_NAMES, localDay, prayerStats, togglePrayer, type LoggedPrayer, type PrayerLog } from "@/utils/worship";
 
 const HEADER_FONT = "IBMPlexSansArabic_400Regular";
 
@@ -82,6 +84,10 @@ export default function PrayerScreen() {
   const hijri = hijriDate(now, settings.hijriOffset);
   const special = specialDayOf(hijri);
   const bearing = qiblaBearing(place.lat, place.lon);
+  const [log, setLog] = useStored<PrayerLog>(PRAYER_LOG_KEY, {});
+  const today = localDay(now.getTime());
+  const week = prayerStats(log, 7, today);
+  const month = prayerStats(log, 30, today);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -138,10 +144,52 @@ export default function PrayerScreen() {
             return (
               <View key={k} style={[styles.timeRow, { borderBottomColor: colors.border }, isNext && { backgroundColor: colors.gold + "18" }]}>
                 <Text style={[styles.timeValue, { color: isNext ? colors.gold : colors.textPrimary }]}>{formatTime(times[k])}</Text>
-                <Text style={[styles.timeLabel, { color: isNext ? colors.gold : colors.textPrimary }]}>{PRAYER_LABEL[k]}</Text>
+                <View style={styles.labelBox}>
+                  {(PRAYERS as readonly string[]).includes(k) && (() => {
+                    const mark = log[today]?.[k as LoggedPrayer];
+                    return (
+                      <Pressable
+                        onPress={() => { setLog((l) => togglePrayer(l, today, k as LoggedPrayer)); Haptics.selectionAsync().catch(() => {}); }}
+                        hitSlop={8}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: !!mark }}
+                        accessibilityLabel={`صليت ${PRAYER_LABEL[k]}${mark === "late" ? " قضاءً" : ""}`}
+                      >
+                        <Ionicons
+                          name={mark === "on_time" ? "checkmark-circle" : mark === "late" ? "time" : "ellipse-outline"}
+                          size={22}
+                          color={mark === "on_time" ? colors.success : mark === "late" ? colors.gold : colors.textMuted}
+                        />
+                      </Pressable>
+                    );
+                  })()}
+                  <Text style={[styles.timeLabel, { color: isNext ? colors.gold : colors.textPrimary }]}>{PRAYER_LABEL[k]}</Text>
+                </View>
               </View>
             );
           })}
+        </View>
+
+        <Text style={[styles.small, { color: colors.textMuted }]}>اضغط على الدائرة بعد أداء الصلاة: مرة في وقتها، مرتين قضاءً.</Text>
+
+        <Text style={[styles.section, { color: colors.gold }]}>سجل الصلوات</Text>
+        <View style={[styles.list, paper.surface("soft"), { padding: 14, gap: 6 }]}>
+          <Text style={[styles.small, { color: colors.textPrimary }]}>
+            آخر 7 أيام: {week.done}/35 صلاة • في وقتها {week.onTime}
+          </Text>
+          <Text style={[styles.small, { color: colors.textPrimary }]}>
+            آخر 30 يوماً: {month.done}/150 صلاة • في وقتها {month.onTime}
+          </Text>
+          <Text style={[styles.small, { color: colors.gold }]}>أيام متتالية بالصلوات الخمس: {week.streak}</Text>
+          {PRAYERS.map((p) => (
+            <View key={p} style={styles.statRow}>
+              <Text style={[styles.small, { color: colors.textSecondary, width: 52 }]}>{PRAYER_NAMES[p]}</Text>
+              <View style={[styles.statTrack, { backgroundColor: colors.border }]}>
+                <View style={{ width: `${(month.perPrayer[p] / 30) * 100}%`, height: 8, backgroundColor: colors.success }} />
+              </View>
+              <Text style={[styles.small, { color: colors.textMuted, width: 40 }]}>{month.perPrayer[p]}/30</Text>
+            </View>
+          ))}
         </View>
 
         <Text style={[styles.section, { color: colors.gold }]}>اتجاه القبلة</Text>
@@ -243,6 +291,9 @@ const styles = StyleSheet.create({
   list: { borderRadius: 10, overflow: "hidden" },
   timeRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   timeLabel: { fontSize: 17, fontWeight: "600" },
+  labelBox: { flexDirection: "row", alignItems: "center", gap: 10 },
+  statRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  statTrack: { flex: 1, height: 8, borderRadius: 4, overflow: "hidden" },
   timeValue: { fontSize: 17, fontWeight: "600" },
   section: { fontSize: 15, fontWeight: "700", marginTop: 8, textAlign: "auto" },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8 },

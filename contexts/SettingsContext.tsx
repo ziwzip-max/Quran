@@ -32,6 +32,9 @@ interface SettingsContextValue {
   notifHour: number;
   notifMinute: number;
   autoNightMode: boolean;
+  /** What drives auto night mode: the system's dark mode, or the time of day (19:00–06:00). */
+  autoNightSource: "system" | "time";
+  setAutoNightSource: (v: "system" | "time") => void;
   setTheme: (t: ThemeName) => void;
   setArabicFont: (f: ArabicFontName) => void;
   setAccentColor: (a: AccentColorName) => void;
@@ -98,6 +101,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [notifHour, setNotifHourState] = useState(8);
   const [notifMinute, setNotifMinuteState] = useState(0);
   const [autoNightMode, setAutoNightModeState] = useState(false);
+  const [autoNightSource, setAutoNightSourceState] = useState<"system" | "time">("system");
+  const [hour, setHour] = useState(() => new Date().getHours());
   const [arabicFontSize, setArabicFontSizeState] = useState(30);
 
   const systemColorScheme = useColorScheme();
@@ -127,6 +132,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (p.notifHour !== undefined) setNotifHourState(p.notifHour);
     if (p.notifMinute !== undefined) setNotifMinuteState(p.notifMinute);
     if (p.autoNightMode !== undefined) setAutoNightModeState(p.autoNightMode);
+    if (p.autoNightSource === "system" || p.autoNightSource === "time") setAutoNightSourceState(p.autoNightSource);
     if (p.arabicFontSize !== undefined) setArabicFontSizeState(p.arabicFontSize);
   }, []);
 
@@ -157,14 +163,27 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const setNotifHour = (h: number) => { setNotifHourState(h); saveSettings({ notifHour: h }); };
   const setNotifMinute = (m: number) => { setNotifMinuteState(m); saveSettings({ notifMinute: m }); };
   const setAutoNightMode = (v: boolean) => { setAutoNightModeState(v); saveSettings({ autoNightMode: v }); };
+  const setAutoNightSource = (v: "system" | "time") => { setAutoNightSourceState(v); saveSettings({ autoNightSource: v }); };
+
+  // Re-check the hour every minute while the time-based night mode is on.
+  useEffect(() => {
+    if (!autoNightMode || autoNightSource !== "time") return;
+    const id = setInterval(() => setHour(new Date().getHours()), 60_000);
+    setHour(new Date().getHours());
+    return () => clearInterval(id);
+  }, [autoNightMode, autoNightSource]);
   const setArabicFontSize = (s: number) => { setArabicFontSizeState(s); saveSettings({ arabicFontSize: s }); };
 
   const effectiveTheme = useMemo<ThemeName>(() => {
+    if (autoNightMode && autoNightSource === "time") {
+      const night = hour >= 19 || hour < 6;
+      return night ? (theme === "amoled" ? "amoled" : "dark") : DARK_THEMES.includes(theme) ? "light" : theme;
+    }
     if (autoNightMode && systemColorScheme) {
       return systemColorScheme === "dark" ? (theme === "amoled" ? "amoled" : "dark") : "light";
     }
     return theme;
-  }, [autoNightMode, systemColorScheme, theme]);
+  }, [autoNightMode, autoNightSource, hour, systemColorScheme, theme]);
 
   const colors = useMemo<ThemeColors>(() => {
     const base = THEMES[effectiveTheme] ?? THEMES.dark;
@@ -181,7 +200,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       theme, arabicFont, accentColor, lineSpacing,
       hideVerseNumbers, showVerseOfDay, highlightActiveVerse,
       reciterId, playbackRate, repeatMode, showTajweed, continuousPlay, qiraa, translationLang, effectiveTheme,
-      notifEnabled, notifHour, notifMinute, autoNightMode,
+      notifEnabled, notifHour, notifMinute, autoNightMode, autoNightSource, setAutoNightSource,
       arabicFontSize, setArabicFontSize,
       setTheme, setArabicFont, setAccentColor, setLineSpacing,
       setHideVerseNumbers, setShowVerseOfDay, setHighlightActiveVerse,
@@ -194,7 +213,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       theme, arabicFont, accentColor, lineSpacing,
       hideVerseNumbers, showVerseOfDay, highlightActiveVerse,
       reciterId, playbackRate, repeatMode, showTajweed, continuousPlay, qiraa, translationLang, effectiveTheme,
-      notifEnabled, notifHour, notifMinute, autoNightMode,
+      notifEnabled, notifHour, notifMinute, autoNightMode, autoNightSource,
       arabicFontSize,
       colors, arabicFontFamily, lineSpacingValue,
       reloadFromStorage,
