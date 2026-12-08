@@ -27,3 +27,20 @@ export function juzOf(surah: number, verse: number): number {
   }
   return Math.ceil(hizb / 2);
 }
+
+/** Verses on a mushaf page, in order. `versesCount(s)` gives a surah's verse count. */
+export function versesOfPage(page: number, versesCount: (surah: number) => number): { surah: number; verse: number }[] {
+  const p = Math.max(1, Math.min(TOTAL_PAGES, page));
+  const [s0, v0] = PAGE_STARTS[p - 1];
+  const end = p < TOTAL_PAGES ? PAGE_STARTS[p] : null;
+  const out: { surah: number; verse: number }[] = [];
+  let s = s0;
+  let v = v0;
+  while (s <= 114) {
+    if (end && s === end[0] && v === end[1]) break;
+    out.push({ surah: s, verse: v });
+    v++;
+    if (v > versesCount(s)) { s++; v = 1; }
+  }
+  return out;
+}

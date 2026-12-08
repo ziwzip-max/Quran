@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../..",
+    "paths": {
+      "@/*": ["./*"],
+      "react-native-android-widget": ["./tests/widgets/shims/widget-lib.ts"],
+      "@react-native-async-storage/async-storage": ["./tests/widgets/shims/async-storage.ts"]
+    }
+  }
+}
