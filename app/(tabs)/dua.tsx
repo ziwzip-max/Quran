@@ -5,14 +5,23 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { useSurface } from "@/utils/useSurface";
 import { useTopPadding } from "@/utils/layout";
 import { useSettings } from "@/contexts/SettingsContext";
 import { Shortcuts } from "@/components/Shortcuts";
-import { BUILT_IN_DUAS, DUA_CATEGORIES, Dua, DuaCategory } from "@/constants/duaaData";
+import { useAudio } from "@/contexts/AudioContext";
+import { normalizeQuery, normalizeText } from "@/utils/arabicSearch";
+import { BUILT_IN_DUAS, DUA_CATEGORIES, Dua, DuaCategory, duaQuranRef } from "@/constants/duaaData";
+
+type Origin = "all" | "quran" | "sunnah";
+const ORIGINS: { key: Origin; label: string }[] = [
+  { key: "all", label: "الكل" },
+  { key: "quran", label: "من القرآن" },
+  { key: "sunnah", label: "من السنة" },
+];
 
 const CUSTOM_DUAS_KEY = "al_hifz_dua_custom";
 const FAVORITES_KEY = "al_hifz_dua_favorites";
@@ -29,6 +38,9 @@ function DuaCard({
   onToggleFavorite: () => void;
 }) {
   const [expanded, setExpanded] = useState(true);
+  const { playRange } = useAudio();
+  const ref = duaQuranRef(dua);
+  const tone = ref ? colors.gold : colors.textSecondary;
 
   const copyToClipboard = useCallback(() => {
     Clipboard.setString(dua.arabic);
@@ -53,8 +65,9 @@ function DuaCard({
             </Pressable>
           )}
           {dua.source ? (
-            <View style={[styles.sourceBadge, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
-              <Text style={[styles.sourceText, { color: colors.textMuted }]}>{dua.source}</Text>
+            <View style={[styles.sourceBadge, { backgroundColor: tone + "14", borderColor: tone + "55" }]}>
+              <Ionicons name={ref ? "book-outline" : "chatbubble-ellipses-outline"} size={11} color={tone} />
+              <Text style={[styles.sourceText, { color: tone }]}>{ref ? dua.source.replace(/^سورة\s*/u, "") : `سنة · ${dua.source}`}</Text>
             </View>
           ) : null}
         </View>
@@ -84,7 +97,27 @@ function DuaCard({
       )}
 
       <View style={styles.cardFooter}>
-        <Text style={[styles.copyHint, { color: colors.textMuted }]}>اضغط مطولاً للنسخ</Text>
+        {ref ? (
+          <View style={styles.quranActions}>
+            <Pressable
+              onPress={() => router.push({ pathname: "/surah/[id]", params: { id: String(ref.surah), verse: String(ref.from) } })}
+              accessibilityRole="button"
+              style={[styles.smallBtn, { borderColor: colors.border }]}
+            >
+              <Text style={[styles.smallBtnText, { color: colors.gold }]}>في السورة</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => { playRange(ref.surah, ref.from, ref.to, 1, 0).catch(() => {}); }}
+              accessibilityRole="button"
+              accessibilityLabel="استماع"
+              style={[styles.smallBtn, { borderColor: colors.border }]}
+            >
+              <Ionicons name="play-outline" size={15} color={colors.gold} />
+            </Pressable>
+          </View>
+        ) : (
+          <Text style={[styles.copyHint, { color: colors.textMuted }]}>اضغط مطولاً للنسخ</Text>
+        )}
         <View style={[styles.categoryBadge, { backgroundColor: colors.bgSurface }]}>
           <Text style={[styles.categoryBadgeText, { color: colors.textMuted }]}>{dua.category}</Text>
         </View>
@@ -233,6 +266,8 @@ export default function DuaScreen() {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [selectedCategory, setSelectedCategory] = useState<DuaCategory | "الكل">("الكل");
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [origin, setOrigin] = useState<Origin>("all");
+  const [query, setQuery] = useState("");
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
 
@@ -276,10 +311,21 @@ export default function DuaScreen() {
 
   const filtered = useMemo(() => {
     let list = allDuas;
+    if (origin !== "all") list = list.filter((d) => (duaQuranRef(d) !== null) === (origin === "quran"));
     if (selectedCategory !== "الكل") list = list.filter((d) => d.category === selectedCategory);
     if (showFavoritesOnly) list = list.filter((d) => favoriteIds.has(d.id));
+    const q = normalizeQuery(query);
+    if (q) {
+      list = list.filter((d) => {
+        const [a, b] = normalizeText(`${d.title} ${d.category} ${d.arabic}`);
+        return a.includes(q) || b.includes(q);
+      });
+    }
     return list;
-  }, [allDuas, selectedCategory, showFavoritesOnly, favoriteIds]);
+  }, [allDuas, origin, selectedCategory, showFavoritesOnly, favoriteIds, query]);
+
+  const quranCount = useMemo(() => allDuas.filter((d) => duaQuranRef(d) !== null).length, [allDuas]);
+  const originCount: Record<Origin, number> = { all: allDuas.length, quran: quranCount, sunnah: allDuas.length - quranCount };
 
   const countByCat = useMemo(() => {
     const map: Record<string, number> = { "الكل": allDuas.length };
@@ -303,40 +349,59 @@ export default function DuaScreen() {
       </View>
       <Shortcuts
         items={[
-          ["/adhkar", "الأذكار", "sunny-outline"],
+          ["/worship", "العبادات", "sunny-outline"],
+          ["/adhkar", "الأذكار", "book-outline"],
           ["/tasbih", "السبحة", "ellipse-outline"],
           ["/calendar", "التقويم الهجري", "calendar-number-outline"],
-          ["/prayer", "الصلاة", "time-outline"],
         ]}
       />
 
+      <View style={[styles.searchBox, paper.surface("strong")]}>
+        <Ionicons name="search" size={16} color={colors.textMuted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="ابحث: كرب، والدين، سفر…"
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel="بحث في الأدعية"
+          style={[styles.searchInput, { color: colors.textPrimary }]}
+          textAlign="right"
+          autoCorrect={false}
+        />
+        {query.length > 0 && (
+          <Pressable onPress={() => setQuery("")} hitSlop={8} accessibilityLabel="مسح">
+            <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+          </Pressable>
+        )}
+      </View>
+
       <View style={styles.favFilterRow}>
+        <View style={[styles.segment, { backgroundColor: colors.border + "66" }]} accessibilityRole="tablist">
+          {ORIGINS.map((o) => {
+            const on = origin === o.key;
+            return (
+              <Pressable
+                key={o.key}
+                onPress={() => { setOrigin(o.key); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={[styles.segBtn, on && { backgroundColor: colors.bgCard }]}
+              >
+                <Text style={[styles.favFilterText, { color: on ? colors.gold : colors.textMuted }]} numberOfLines={1}>
+                  {o.label}{o.key === "all" ? "" : ` · ${originCount[o.key]}`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Pressable
-          onPress={() => { setShowFavoritesOnly(false); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-          style={[
-            styles.favFilterChip,
-            {
-              backgroundColor: !showFavoritesOnly ? colors.gold + "20" : colors.bgSurface,
-              borderColor: !showFavoritesOnly ? colors.gold : colors.border,
-            },
-          ]}
+          onPress={() => { setShowFavoritesOnly((v) => !v); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+          accessibilityRole="button"
+          accessibilityState={{ selected: showFavoritesOnly }}
+          accessibilityLabel="المفضلة"
+          style={[styles.favBtn, { backgroundColor: showFavoritesOnly ? colors.gold + "20" : "transparent", borderColor: showFavoritesOnly ? colors.gold : colors.border }]}
         >
-          <Text style={[styles.favFilterText, { color: !showFavoritesOnly ? colors.gold : colors.textMuted }]}>الكل</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => { setShowFavoritesOnly(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-          style={[
-            styles.favFilterChip,
-            {
-              backgroundColor: showFavoritesOnly ? colors.gold + "20" : colors.bgSurface,
-              borderColor: showFavoritesOnly ? colors.gold : colors.border,
-              flexDirection: "row",
-              gap: 4,
-            },
-          ]}
-        >
-          <Ionicons name="star" size={13} color={showFavoritesOnly ? colors.gold : colors.textMuted} />
-          <Text style={[styles.favFilterText, { color: showFavoritesOnly ? colors.gold : colors.textMuted }]}>المفضلة</Text>
+          <Ionicons name={showFavoritesOnly ? "star" : "star-outline"} size={18} color={showFavoritesOnly ? colors.gold : colors.textMuted} />
         </Pressable>
       </View>
 
@@ -458,15 +523,30 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingTop: 10,
+    alignItems: "stretch",
   },
-  favFilterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
+  searchBox: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 8,
+    marginHorizontal: 14,
+    marginTop: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    minHeight: 44,
   },
+  searchInput: {
+    flex: 1,
+    fontFamily: "IBMPlexSansArabic_400Regular",
+    fontSize: 14,
+    paddingVertical: 8,
+  },
+  segment: { flex: 1, flexDirection: "row", borderRadius: 12, padding: 4, gap: 4 },
+  segBtn: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 9, minHeight: 36, paddingHorizontal: 2 },
+  favBtn: { width: 44, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  quranActions: { flexDirection: "row", gap: 6 },
+  smallBtn: { minHeight: 34, minWidth: 34, paddingHorizontal: 10, borderRadius: 9, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  smallBtnText: { fontFamily: "IBMPlexSansArabic_400Regular", fontSize: 12 },
   favFilterText: {
     fontFamily: "IBMPlexSansArabic_600SemiBold",
     fontSize: 13,
@@ -598,6 +678,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   sourceBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,

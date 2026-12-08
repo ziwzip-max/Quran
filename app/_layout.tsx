@@ -28,7 +28,6 @@ import { refreshWidgets } from "@/utils/widgetRefresh";
 import { reschedulePrayerAlerts } from "@/utils/prayerNotifications";
 import { scheduleSmartNotification, countDueVerses } from "@/utils/notifications";
 import { Onboarding } from "@/components/Onboarding";
-import { useDailyUpdateCheck } from "@/components/UpdateCheck";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -58,7 +57,6 @@ function NotificationScheduler() {
 
   // Prayer alerts are planned a week ahead, so they are renewed on every launch and return to the app.
   const { settings: prayer, loaded } = usePrayerSettings();
-  useDailyUpdateCheck();
   useEffect(() => {
     if (!loaded) return;
     reschedulePrayerAlerts(prayer).catch(() => {});
@@ -98,7 +96,7 @@ function RootLayoutNav() {
         <Stack.Screen name="notes" options={{ headerShown: false }} />
         <Stack.Screen name="khatma" options={{ headerShown: false }} />
         <Stack.Screen name="listen" options={{ headerShown: false }} />
-        {["adhkar", "tasbih", "calendar", "themes", "plan", "drill", "playlists"].map((name) => (
+        {["adhkar", "tasbih", "calendar", "themes", "plan", "drill", "playlists", "great-verses", "worship"].map((name) => (
           <Stack.Screen key={name} name={name} options={{ headerShown: false }} />
         ))}
       </Stack>

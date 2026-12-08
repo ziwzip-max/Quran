@@ -20,7 +20,7 @@ import { SURAH_NAME_FONT } from "@/constants/themes";
 import { dueBlocks } from "@/utils/srs";
 import { loadReviews } from "@/utils/reviews";
 import { NextPrayerCard } from "@/components/NextPrayerCard";
-import { Shortcuts } from "@/components/Shortcuts";
+import { HomeDiscover } from "@/components/HomeDiscover";
 import { highlightWords, searchVerses, textMatches } from "@/utils/arabicSearch";
 import { searchByRoot, searchFuzzy, suggestWords } from "@/utils/wordSearch";
 import { parseRef, type Ref } from "@/utils/searchRef";
@@ -148,51 +148,55 @@ function DailyDuaWidget({ dua, colors, onOpen }: { dua: Dua; colors: ReturnType<
 }
 
 function VerseOfDayWidget({
-  surahNumber, verseNumber, colors, arabicFont, onDismiss,
+  surahNumber, verseNumber, colors, arabicFont, onDismiss, onNext,
 }: {
   surahNumber: number; verseNumber: number;
   colors: ReturnType<typeof useSettings>["colors"]; arabicFont: string | undefined;
-  onDismiss: () => void;
+  onDismiss: () => void; onNext: () => void;
 }) {
-  const paper = useSurface();
   const surah = SURAHS.find((s) => s.number === surahNumber);
   const verse = surah?.verses.find((v) => v.number === verseNumber);
   const { isBookmarked, toggleBookmark } = useBookmarks();
   if (!surah || !verse) return null;
   const bookmarked = isBookmarked(surahNumber, verseNumber);
+  const ink = colors.bgDark;
+  const open = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({ pathname: "/surah/[id]", params: { id: String(surahNumber), verse: String(verseNumber) } });
+  };
 
   return (
-    <View style={[styles.vodWidget, paper.rule()]}>
+    <View style={[styles.vodWidget, { backgroundColor: colors.gold }]}>
       <View style={styles.vodTop}>
-        <View style={[styles.vodBadge, { backgroundColor: colors.gold + "20" }]}>
-          <Text style={[styles.vodBadgeText, { color: colors.gold }]}>آية اليوم</Text>
-        </View>
+        <Text style={[styles.vodBadgeText, { color: ink }]}>آية اليوم</Text>
         <View style={styles.vodRef}>
-          <Text style={[styles.vodRefText, { color: colors.textMuted }]}>
-            {surah.nameArabic} • {verseNumber}
+          <Text style={[styles.vodRefText, { color: ink }]}>
+            {surah.nameArabic.replace(/^سُورَةُ\s*/u, "")} {verseNumber}
           </Text>
-          <Pressable onPress={() => { toggleBookmark(surahNumber, verseNumber); }} hitSlop={12}>
-            <Ionicons name={bookmarked ? "bookmark" : "bookmark-outline"} size={18} color={bookmarked ? colors.gold : colors.textMuted} />
+          <Pressable onPress={() => { toggleBookmark(surahNumber, verseNumber); }} hitSlop={12} accessibilityRole="button" accessibilityLabel="تثبيت">
+            <Ionicons name={bookmarked ? "bookmark" : "bookmark-outline"} size={18} color={ink} />
           </Pressable>
-          <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onDismiss(); }} hitSlop={12}>
-            <Ionicons name="close-circle-outline" size={18} color={colors.textMuted} />
+          <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onDismiss(); }} hitSlop={12} accessibilityRole="button" accessibilityLabel="إخفاء">
+            <Ionicons name="close-circle-outline" size={18} color={ink} />
           </Pressable>
         </View>
       </View>
-      <Pressable
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          router.push({ pathname: "/surah/[id]", params: { id: String(surahNumber), verse: String(verseNumber) } });
-        }}
-      >
+      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="افتح الآية في السورة">
         <Text
-          numberOfLines={4}
-          style={[styles.vodText, { color: colors.textPrimary }, arabicFont ? { fontFamily: arabicFont } : {}]}
+          numberOfLines={5}
+          style={[styles.vodText, { color: ink }, arabicFont ? { fontFamily: arabicFont } : {}]}
         >
           {verse.text}
         </Text>
-        <Text style={[styles.vodTapHint, { color: colors.gold }]}>اضغط للقراءة ←</Text>
       </Pressable>
+      <View style={styles.vodActions}>
+        <Pressable onPress={open} accessibilityRole="button" style={[styles.vodBtn, { borderColor: ink + "66" }]}>
+          <Text style={[styles.vodBtnText, { color: ink }]}>افتح في السورة</Text>
+        </Pressable>
+        <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onNext(); }} accessibilityRole="button" style={[styles.vodBtn, { borderColor: ink + "66" }]}>
+          <Text style={[styles.vodBtnText, { color: ink }]}>آية أخرى</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -441,7 +445,8 @@ export default function QuranScreen() {
     });
   }, []);
 
-  const vodData = useMemo(() => getVerseOfDay(), []);
+  const [vodShift, setVodShift] = useState(0);
+  const vodData = useMemo(() => getVerseOfDay(Date.now() + vodShift * 86400000 * 37), [vodShift]);
   const dailyDua = useMemo(() => {
     const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000);
     return BUILT_IN_DUAS[dayOfYear % BUILT_IN_DUAS.length];
@@ -625,20 +630,6 @@ export default function QuranScreen() {
             )}
 
             {showFilters && <NextPrayerCard />}
-            {showFilters && (
-              <Shortcuts
-                items={[
-                  ["/adhkar", "الأذكار", "sunny-outline"],
-                  ["/themes", "المواضيع", "pricetags-outline"],
-                  ["/drill", "التسميع", "mic-outline"],
-                  ["/plan", "خطة الحفظ", "map-outline"],
-                  ["/playlists", "الاستماع", "headset-outline"],
-                  ["/tasbih", "السبحة", "ellipse-outline"],
-                  ["/calendar", "التقويم", "calendar-number-outline"],
-                ]}
-              />
-            )}
-
             {showFilters && showVerseOfDay && !vodDismissed && (
               <View style={styles.vodContainer}>
                 <VerseOfDayWidget
@@ -647,9 +638,12 @@ export default function QuranScreen() {
                   colors={colors}
                   arabicFont={arabicFontFamily}
                   onDismiss={() => setVodDismissed(true)}
+                  onNext={() => setVodShift((n) => n + 1)}
                 />
               </View>
             )}
+
+            {showFilters && <HomeDiscover />}
 
             {showFilters && lastSurah && (
               <View style={styles.continueContainer}>
@@ -1004,10 +998,11 @@ const styles = StyleSheet.create({
   reviewBannerContent: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   reviewBannerText: { fontFamily: "IBMPlexSansArabic_600SemiBold", fontSize: 13, textAlign: "auto", flex: 1 },
   vodContainer: { paddingHorizontal: 16, marginBottom: 10 },
-  vodWidget: { paddingVertical: 16, paddingHorizontal: 4, gap: 10 },
-  vodTapHint: { fontFamily: "IBMPlexSansArabic_400Regular", fontSize: 11, textAlign: "auto", marginTop: 4 },
+  vodWidget: { padding: 16, borderRadius: 16, gap: 10 },
+  vodActions: { flexDirection: "row", gap: 8 },
+  vodBtn: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
+  vodBtnText: { fontFamily: "IBMPlexSansArabic_400Regular", fontSize: 12 },
   vodTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  vodBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   vodBadgeText: { fontFamily: "IBMPlexSansArabic_600SemiBold", fontSize: 11 },
   vodRef: { flexDirection: "row", alignItems: "center", gap: 8 },
   vodRefText: { fontFamily: "IBMPlexSansArabic_400Regular", fontSize: 12 },

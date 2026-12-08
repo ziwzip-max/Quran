@@ -19,13 +19,14 @@ export function Shortcuts({ items, wrap = false }: { items: readonly Shortcut[];
   ));
   if (wrap) return <>{buttons}</>;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.row}>
       {buttons}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
+  scroller: { flexGrow: 0, flexShrink: 0, minHeight: 46 },
+  row: { gap: 8, paddingHorizontal: 16, paddingVertical: 6, alignItems: "center" },
   shortcut: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },
 });

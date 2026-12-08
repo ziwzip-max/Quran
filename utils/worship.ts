@@ -172,3 +172,21 @@ export function ramadanTotals(log: RamadanLog, year: number): { fasted: number; 
   }
   return { fasted, juz, taraweeh };
 }
+
+/** The next recommended fasting day within a week, as a short label ("غدًا: صيام الخميس"), or null. */
+export function nextFastingDay(now: Date = new Date(), offset = 0): string | null {
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(now.getTime() + i * DAY);
+    const reason = fastingReason(hijriDate(d, offset), d.getDay());
+    if (reason) return i === 0 ? `اليوم: ${reason}` : i === 1 ? `غدًا: ${reason}` : reason;
+  }
+  return null;
+}
+
+/** Prayers logged on each of the last `days` days, oldest first (0–5 each). */
+export function prayerHistory(log: PrayerLog, days: number, today: string = localDay()): number[] {
+  return Array.from({ length: days }, (_, i) => {
+    const d = log[shiftDay(today, i - days + 1)] ?? {};
+    return PRAYERS.filter((p) => d[p]).length;
+  });
+}
