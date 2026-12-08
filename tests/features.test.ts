@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planPortions, planStatus, planVerses, formatPortion, type MemPlan } from "../utils/memPlan";
 import { type PrayerLog, togglePrayer, prayerStats, tasbihTap, DEFAULT_TASBIH, hijriMonth, fastingReason, ramadanTotals } from "../utils/worship";
-import { compareVersions, versionFromRelease } from "../utils/updateCheck";
 import { weakestFirst, promptLength } from "../utils/verseDrill";
 import { versesOfPage, pageOf } from "../utils/pages";
 import { SURAHS } from "../constants/quranData";
@@ -76,13 +75,6 @@ test("ramadan totals", () => {
   assert.deepEqual(ramadanTotals({ "1448": { "1": { fasted: true, juz: 1, taraweeh: true }, "2": { fasted: true, juz: 0.5 } } }, 1448), { fasted: 2, juz: 1.5, taraweeh: 1 });
 });
 
-test("version comparison and release parsing", () => {
-  assert.equal(compareVersions("1.10.0", "1.9.9"), 1);
-  assert.equal(compareVersions("1.3.0", "1.3"), 0);
-  assert.equal(compareVersions("v1.2.1", "1.3.0"), -1);
-  assert.equal(versionFromRelease({ name: "Al-Hifz 1.3.0 (Android, build 41)", assets: [] }), "1.3.0");
-  assert.equal(versionFromRelease({ name: "x", assets: [{ name: "al-hifz-1.4.2.apk" }] }), "1.4.2");
-});
 
 
 test("weakest verses come first, never-drilled before drilled", () => {

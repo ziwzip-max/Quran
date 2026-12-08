@@ -25,7 +25,6 @@ import {
 } from "@/constants/themes";
 import { disableAutoBackup, enableAutoBackup, exportUserData, getAutoBackup, importUserData } from "@/utils/dataManager";
 import { useAudio } from "@/contexts/AudioContext";
-import { UpdateSection } from "@/components/UpdateCheck";
 
 interface SettingsModalProps {
   visible: boolean;
@@ -580,10 +579,6 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
 
           {activeTab === "البيانات" && (
             <>
-              <Text style={s.sectionTitle}>التحديثات</Text>
-              <View style={[s.toggleGroup, { padding: 16 }]}>
-                <UpdateSection />
-              </View>
               <Text style={s.sectionTitle}>النسخ الاحتياطي</Text>
               <View style={[s.toggleGroup, { padding: 16, gap: 12 }]}>
                 <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: "auto", fontFamily: "IBMPlexSansArabic_400Regular", lineHeight: 20 }}>

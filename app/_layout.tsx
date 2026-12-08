@@ -28,7 +28,6 @@ import { refreshWidgets } from "@/utils/widgetRefresh";
 import { reschedulePrayerAlerts } from "@/utils/prayerNotifications";
 import { scheduleSmartNotification, countDueVerses } from "@/utils/notifications";
 import { Onboarding } from "@/components/Onboarding";
-import { useDailyUpdateCheck } from "@/components/UpdateCheck";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -58,7 +57,6 @@ function NotificationScheduler() {
 
   // Prayer alerts are planned a week ahead, so they are renewed on every launch and return to the app.
   const { settings: prayer, loaded } = usePrayerSettings();
-  useDailyUpdateCheck();
   useEffect(() => {
     if (!loaded) return;
     reschedulePrayerAlerts(prayer).catch(() => {});
