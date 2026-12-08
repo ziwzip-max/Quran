@@ -21,6 +21,14 @@ export const ALL_DATA_KEYS = [
   "al_hifz_khatma",
   "al_hifz_page_marks",
   "al_hifz_widget",
+  "al_hifz_prayer_log",
+  "al_hifz_tasbih",
+  "al_hifz_tasbih_vibrate",
+  "al_hifz_ramadan",
+  "al_hifz_mem_plan",
+  "al_hifz_verse_reviews",
+  "al_hifz_playlist",
+  "al_hifz_tafsir_source",
 ];
 
 export interface ExportData {
