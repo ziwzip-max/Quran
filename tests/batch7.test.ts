@@ -73,3 +73,28 @@ test("selected passages from the user's compilation are valid", async () => {
   assert.equal(new Set(VERSE_POOL.map((v) => `${v.surahNumber}:${v.verseNumber}`)).size, VERSE_POOL.length);
   assert.ok(VERSE_POOL.length > 1000);
 });
+
+test("added great verses quote their key words", async () => {
+  const { GREAT_VERSES } = await import("../constants/greatVerses");
+  const { normalizeText, normalizeQuery } = await import("../utils/arabicSearch");
+  const text = (s: number, a: number, b: number) => SURAHS[s - 1].verses.slice(a - 1, b).map((v) => v.text).join(" ");
+  const checks: [number, number, string][] = [
+    [21, 83, "ايوب"], [3, 169, "احيا"], [13, 22, "صبروا"], [18, 28, "واصبر"], [9, 91, "حرج"], [24, 22, "يغفر"],
+    [3, 139, "تهنوا"], [2, 216, "تكرهوا"], [9, 51, "يصيبنا"], [13, 28, "تطمين"], [20, 25, "اشرح"], [18, 10, "رشدا"],
+    [3, 8, "تزغ"], [2, 201, "حسنه"], [40, 60, "استجب"], [71, 10, "غفارا"], [16, 98, "فاستعذ"], [16, 97, "طيبه"],
+    [4, 58, "الامانات"], [7, 199, "العفو"], [16, 125, "بالحكمه"], [29, 46, "تجادلوا"], [60, 8, "تبروهم"], [3, 103, "واعتصموا"],
+    [25, 68, "يبدل"], [2, 185, "رمضان"], [5, 6, "فاغسلوا"], [2, 233, "يرضعن"], [2, 268, "الفقر"], [9, 60, "الصدقات"],
+    [2, 282, "تداينتم"], [48, 17, "الاعمي"], [62, 9, "الجمعه"], [61, 14, "انصار"], [7, 187, "الساعه"], [20, 130, "ترضي"],
+    [2, 256, "اكراه"], [5, 3, "اكملت"], [3, 26, "الملك"], [31, 29, "يولج"], [16, 9, "قصد"], [27, 62, "المضطر"],
+    [55, 13, "الا"], [36, 2, "الحكيم"], [41, 44, "شفا"], [10, 57, "موعظه"], [7, 204, "فاستمعوا"], [61, 6, "احمد"],
+  ];
+  const bad = checks.filter(([s, a, w]) => {
+    const g = GREAT_VERSES.find((x) => x.surah === s && x.from <= a && a <= x.to);
+    if (!g) return true;
+    return !normalizeText(text(g.surah, g.from, g.to)).some((f) => f.includes(normalizeQuery(w)));
+  });
+  assert.deepEqual(bad.map((c) => c.join(":")), []);
+  assert.ok(GREAT_VERSES.length >= 95);
+  const keys = GREAT_VERSES.map((g) => `${g.surah}:${g.from}`);
+  assert.equal(new Set(keys).size, keys.length);
+});
