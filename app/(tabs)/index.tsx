@@ -684,6 +684,9 @@ export default function QuranScreen() {
                   <Ionicons name="mic-outline" size={18} color={colors.gold} />
                 </Pressable>
               )}
+              <Pressable onPress={() => router.push("/recite-search")} accessibilityRole="button" accessibilityLabel="ابحث عن آية بتلاوتها" hitSlop={8}>
+                <Ionicons name="musical-notes-outline" size={18} color={colors.gold} />
+              </Pressable>
               <Ionicons name="search" size={16} color={colors.textMuted} />
             </View>
 

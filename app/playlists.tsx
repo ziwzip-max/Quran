@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -133,6 +134,15 @@ export default function PlaylistsScreen() {
         }
       />
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {([["/offline", "دون إنترنت", "cloud-download-outline"], ["/recorder", "سجّل تلاوتك", "mic-outline"]] as const).map(([href, label, icon]) => (
+            <Pressable key={href} onPress={() => router.push(href)} accessibilityRole="button"
+              style={[styles.card, paper.surface("soft"), { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12 }]}>
+              <Ionicons name={icon} size={18} color={colors.gold} />
+              <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Text style={[styles.small, { color: colors.textSecondary }]}>
           تُستأنف كل سورة من آخر آية سمعتها، ثم تنتقل القائمة إلى السورة التالية.
         </Text>

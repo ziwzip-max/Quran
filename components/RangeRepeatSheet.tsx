@@ -4,9 +4,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSurface } from "@/utils/useSurface";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useAudio } from "@/contexts/AudioContext";
+import type { PlaybackRate } from "@/constants/themes";
 
 const TIMES = [1, 3, 5, 10, 0] as const; // 0 = until stopped
 const PAUSES = [0, 3, 5, 10] as const;
+const RATES: readonly PlaybackRate[] = [0.75, 1.0, 1.25];
 
 /** Sheet to repeat a range of verses N times, with an optional pause to recite from memory. */
 export function RangeRepeatSheet({
@@ -22,7 +24,7 @@ export function RangeRepeatSheet({
   verseCount: number;
   initialFrom: number;
 }) {
-  const { colors } = useSettings();
+  const { colors, playbackRate, setPlaybackRate } = useSettings();
   const paper = useSurface();
   const { playRange, isSurahMode } = useAudio();
   const [from, setFrom] = useState(initialFrom);
@@ -92,6 +94,8 @@ export function RangeRepeatSheet({
               <Chips values={TIMES} value={times} onChange={setTimes} format={(n) => (n === 0 ? "∞" : `×${n}`)} />
               <Text style={[styles.label, { color: colors.textSecondary }]}>استراحة بين الجولات (للتسميع من الحفظ)</Text>
               <Chips values={PAUSES} value={pauseSec} onChange={setPauseSec} format={(n) => (n === 0 ? "بدون" : `${n} ث`)} />
+              <Text style={[styles.label, { color: colors.textSecondary }]}>سرعة التلاوة</Text>
+              <Chips values={RATES} value={playbackRate} onChange={(r) => setPlaybackRate(r as PlaybackRate)} format={(n) => `×${n}`} />
               <Pressable
                 onPress={() => { playRange(surahNum, from, to, times, pauseSec); onClose(); }}
                 accessibilityRole="button"

@@ -9,6 +9,9 @@ export interface MemPlan {
   /** First and last surah (inclusive, in reading order). */
   fromSurah: number;
   toSurah: number;
+  /** Optional first verse in `fromSurah` and last verse in `toSurah` (whole surahs when absent). */
+  fromVerse?: number;
+  toVerse?: number;
   weeks: number;
   /** Days of the week that are rest days (0 = Sunday). */
   restDays: number[];
@@ -39,14 +42,29 @@ export function localDay(ms: number = Date.now()): string {
 }
 
 /** All verses of the plan, in order. */
-export function planVerses(plan: Pick<MemPlan, "fromSurah" | "toSurah">): VerseRef[] {
+export function planVerses(plan: Pick<MemPlan, "fromSurah" | "toSurah" | "fromVerse" | "toVerse">): VerseRef[] {
   const lo = Math.max(1, Math.min(plan.fromSurah, plan.toSurah));
   const hi = Math.min(114, Math.max(plan.fromSurah, plan.toSurah));
   const out: VerseRef[] = [];
   for (let s = lo; s <= hi; s++) {
-    for (let v = 1; v <= SURAHS[s - 1].versesCount; v++) out.push({ surah: s, verse: v });
+    const n = SURAHS[s - 1].versesCount;
+    const first = s === lo && plan.fromVerse ? Math.min(Math.max(1, plan.fromVerse), n) : 1;
+    const last = s === hi && plan.toVerse ? Math.min(Math.max(first, plan.toVerse), n) : n;
+    for (let v = first; v <= last; v++) out.push({ surah: s, verse: v });
   }
   return out;
+}
+
+/** Short label of a plan's range: "البقرة 1–20" or "النبأ ← الناس". */
+export function planLabel(plan: Pick<MemPlan, "fromSurah" | "toSurah" | "fromVerse" | "toVerse">): string {
+  const name = (s: number) => SURAHS[s - 1].nameArabic.replace(/^سُورَةُ\s*/u, "");
+  const vs = planVerses(plan);
+  if (!vs.length) return name(plan.fromSurah);
+  const a = vs[0];
+  const b = vs[vs.length - 1];
+  const whole = a.verse === 1 && b.verse === SURAHS[b.surah - 1].versesCount;
+  if (a.surah === b.surah) return whole ? name(a.surah) : `${name(a.surah)} ${a.verse}–${b.verse}`;
+  return whole ? `${name(a.surah)} ← ${name(b.surah)}` : `${name(a.surah)} ${a.verse} ← ${name(b.surah)} ${b.verse}`;
 }
 
 /** Study days of the plan (rest days excluded), as "YYYY-MM-DD". */

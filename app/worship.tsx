@@ -84,6 +84,15 @@ export default function WorshipScreen() {
           </Pressable>
         </View>
 
+        <View style={styles.grid}>
+          {([["/ruqya", "الرقية", "medkit-outline"], ["/guides", "الوضوء والصلاة", "water-outline"], ["/zakat", "الزكاة", "calculator-outline"]] as const).map(([href, label, icon]) => (
+            <Pressable key={href} onPress={() => router.push(href)} accessibilityRole="button" style={[styles.tile, styles.mini, paper.surface("soft")]}>
+              <Ionicons name={icon} size={20} color={colors.gold} />
+              <Text style={[styles.small, { color: colors.textPrimary }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
         <View style={[styles.card, paper.surface("strong")]}>
           <View style={styles.row}>
             <Text style={[styles.h3, { color: colors.textPrimary }]}>صلوات اليوم</Text>
@@ -153,6 +162,7 @@ const styles = StyleSheet.create({
   primaryText: { fontSize: 14, fontWeight: "700" },
   grid: { flexDirection: "row", gap: 10 },
   tile: { flex: 1, borderRadius: 14, padding: 14, gap: 4 },
+  mini: { alignItems: "center", paddingVertical: 12 },
   big: { fontSize: 30, fontWeight: "700", lineHeight: 38 },
   mid: { fontSize: 16, fontWeight: "700", lineHeight: 26, textAlign: "auto", minHeight: 38 },
   prayers: { flexDirection: "row", justifyContent: "space-between" },

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Al-Hifz",
     "slug": "al-hifz",
-    "version": "1.4.1",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "alhifz",
@@ -26,10 +26,10 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_EXACT_ALARM",
-        "android.permission.ACCESS_COARSE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
@@ -50,7 +50,7 @@
       [
         "expo-av",
         {
-          "microphonePermission": false
+          "microphonePermission": "لتسجيل تلاوتك والاستماع إليها ومقارنتها بتلاوة القارئ"
         }
       ],
       "expo-notifications",
@@ -120,7 +120,18 @@
           ]
         }
       ],
-      "./plugins/with-rtl.cjs"
+      "./plugins/with-rtl.cjs",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "لتسجيل تلاوتك والبحث عن الآية بالصوت",
+          "speechRecognitionPermission": "للتعرّف على الآية من تلاوتك",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "./plugins/with-tasbih-tile.cjs"
     ],
     "experiments": {
       "typedRoutes": true,

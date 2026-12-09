@@ -11,11 +11,18 @@ import { useSurface } from "@/utils/useSurface";
 import { useStored } from "@/utils/useStored";
 import { shareText } from "@/utils/share";
 import { SURAHS } from "@/constants/quranData";
+import { PassagesList } from "@/components/PassagesList";
+import { SELECTED_PASSAGES } from "@/constants/selectedPassages";
 import { GREAT_CATEGORIES, GREAT_READ_KEY, GREAT_VERSES, greatKey, type GreatCategory, type GreatVerse } from "@/constants/greatVerses";
 
 const surahName = (n: number) => SURAHS[n - 1].nameArabic.replace(/^سُورَةُ\s*/u, "");
 const refOf = (g: GreatVerse) => `${surahName(g.surah)} ${g.from === g.to ? g.from : `${g.from}–${g.to}`}`;
 const MAX_SHOWN = 3;
+const PASSAGES = "مختارات";
+const TABS: { key: GreatCategory | typeof PASSAGES; label: string }[] = [
+  ...GREAT_CATEGORIES.map((c) => ({ key: c.key, label: c.label })),
+  { key: PASSAGES, label: `مختارات ${SELECTED_PASSAGES.length}` },
+];
 
 function ActionButton({ icon, label, onPress, active }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; active?: boolean }) {
   const { colors } = useSettings();
@@ -38,7 +45,8 @@ export default function GreatVersesScreen() {
   const { isBookmarked, toggleBookmark } = useBookmarks();
   const { playRange } = useAudio();
   const params = useLocalSearchParams<{ cat?: string; open?: string }>();
-  const [cat, setCat] = useState<GreatCategory>(() => {
+  const [cat, setCat] = useState<GreatCategory | typeof PASSAGES>(() => {
+    if (params.cat === PASSAGES) return PASSAGES;
     const fromOpen = GREAT_VERSES.find((g) => greatKey(g) === params.open)?.category;
     if (fromOpen) return fromOpen;
     return GREAT_CATEGORIES.some((c) => c.key === params.cat) ? (params.cat as GreatCategory) : "عظيمة";
@@ -48,7 +56,7 @@ export default function GreatVersesScreen() {
   const [read, setRead] = useStored<string[]>(GREAT_READ_KEY, []);
   const readSet = new Set(read);
 
-  const pickCat = (c: GreatCategory) => {
+  const pickCat = (c: GreatCategory | typeof PASSAGES) => {
     setCat(c);
     const first = GREAT_VERSES.find((g) => g.category === c);
     setOpenKey(first ? greatKey(first) : null);
@@ -69,7 +77,7 @@ export default function GreatVersesScreen() {
         right={<Text style={[styles.count, { color: colors.textMuted }]}>{readSet.size} / {GREAT_VERSES.length} تمّ تدبّرها</Text>}
       />
       <View style={[styles.segment, { backgroundColor: colors.border + "66" }]} accessibilityRole="tablist">
-        {GREAT_CATEGORIES.map((c) => {
+        {TABS.map((c) => {
           const on = cat === c.key;
           return (
             <Pressable
@@ -79,11 +87,12 @@ export default function GreatVersesScreen() {
               accessibilityState={{ selected: on }}
               style={[styles.segBtn, on && [paper.surface("strong"), { borderWidth: 0 }]]}
             >
-              <Text style={{ color: on ? colors.gold : colors.textSecondary, fontSize: 13, fontWeight: on ? "700" : "400" }}>{c.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? colors.gold : colors.textSecondary, fontSize: 12, fontWeight: on ? "700" : "400" }}>{c.label}</Text>
             </Pressable>
           );
         })}
       </View>
+      {cat === PASSAGES ? <PassagesList /> : (
       <ScrollView contentContainerStyle={styles.content}>
         {list.map((g) => {
           const key = greatKey(g);
@@ -142,6 +151,11 @@ export default function GreatVersesScreen() {
                 <ActionButton icon={marked ? "bookmark" : "bookmark-outline"} label="تثبيت" active={marked} onPress={() => toggleBookmark(g.surah, g.from)} />
                 <ActionButton icon="play-outline" label="استماع" onPress={() => { playRange(g.surah, g.from, g.to, 1, 0).catch(() => {}); }} />
                 <ActionButton
+                  icon="add-circle-outline"
+                  label="أضف إلى خطة الحفظ"
+                  onPress={() => router.push({ pathname: "/plan", params: { surah: String(g.surah), from: String(g.from), to: String(g.to) } })}
+                />
+                <ActionButton
                   icon="share-outline"
                   label="مشاركة"
                   onPress={() => {
@@ -156,6 +170,7 @@ export default function GreatVersesScreen() {
         })}
         <Text style={[styles.hint, { color: colors.textMuted }]}>اضغط على آية لعرض رسالتها، وعلى نصّها لفتحها في سورتها.</Text>
       </ScrollView>
+      )}
     </View>
   );
 }
@@ -184,6 +199,6 @@ const styles = StyleSheet.create({
   context: { fontSize: 13, lineHeight: 21, flex: 1, textAlign: "auto" },
   actions: { flexDirection: "row", gap: 6, alignItems: "stretch" },
   primary: { flex: 1, borderRadius: 10, alignItems: "center", justifyContent: "center", minHeight: 44 },
-  primaryText: { fontSize: 14, fontWeight: "700" },
-  iconBtn: { width: 44, minHeight: 44, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  primaryText: { fontSize: 13, fontWeight: "700" },
+  iconBtn: { width: 40, minHeight: 44, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
 });

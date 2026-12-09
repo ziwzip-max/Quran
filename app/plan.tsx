@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useSettings } from "@/contexts/SettingsContext";
@@ -8,7 +8,7 @@ import { useMastery } from "@/contexts/MasteryContext";
 import { useSurface } from "@/utils/useSurface";
 import { useStored } from "@/utils/useStored";
 import { SURAHS } from "@/constants/quranData";
-import { MEM_PLAN_KEY, formatPortion, learntCount, localDay, planPortions, planStatus, planVerses, type MemPlan } from "@/utils/memPlan";
+import { MEM_PLAN_KEY, formatPortion, learntCount, localDay, planLabel, planPortions, planStatus, planVerses, type MemPlan } from "@/utils/memPlan";
 
 const surahName = (n: number) => SURAHS[n - 1].nameArabic.replace(/^سُورَةُ\s*/u, "");
 const WEEK_CHOICES = [1, 2, 4, 8, 12, 26, 52];
@@ -48,7 +48,21 @@ export default function PlanScreen() {
   const paper = useSurface();
   const { masteryMap } = useMastery();
   const [plan, setPlan, loaded] = useStored<MemPlan | null>(MEM_PLAN_KEY, null);
-  const [draft, setDraft] = useState<MemPlan>({ fromSurah: 78, toSurah: 78, weeks: 4, restDays: [5], start: localDay() });
+  const params = useLocalSearchParams<{ surah?: string; from?: string; to?: string }>();
+  const [draft, setDraft] = useState<MemPlan>(() => {
+    const s = Number(params.surah);
+    if (s >= 1 && s <= 114) {
+      const from = Number(params.from) || 1;
+      const to = Number(params.to) || from;
+      return { fromSurah: s, toSurah: s, fromVerse: from, toVerse: to, weeks: 1, restDays: [5], start: localDay() };
+    }
+    return { fromSurah: 78, toSurah: 78, weeks: 4, restDays: [5], start: localDay() };
+  });
+  const setVerse = (k: "fromVerse" | "toVerse", delta: number) => {
+    const max = k === "fromVerse" ? SURAHS[draft.fromSurah - 1].versesCount : SURAHS[draft.toSurah - 1].versesCount;
+    const cur = draft[k] ?? (k === "fromVerse" ? 1 : max);
+    setDraft({ ...draft, [k]: Math.max(1, Math.min(max, cur + delta)) });
+  };
 
   const status = useMemo(() => (plan ? planStatus(plan) : null), [plan]);
   const learnt = plan ? learntCount(plan, masteryMap) : 0;
@@ -69,9 +83,12 @@ export default function PlanScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {plan && status ? (
           <>
+            {params.surah ? (
+              <Text style={[styles.small, { color: colors.gold }]}>لديك خطة جارية. ألغها أولًا لبدء خطة للآيات المختارة.</Text>
+            ) : null}
             <View style={[styles.card, paper.surface("soft")]}>
               <Text style={[styles.small, { color: colors.textSecondary }]}>
-                {plan.fromSurah === plan.toSurah ? `سورة ${surahName(plan.fromSurah)}` : `من ${surahName(plan.fromSurah)} إلى ${surahName(plan.toSurah)}`} • {plan.weeks} أسابيع • تنتهي {status.endDay}
+                {planLabel(plan)} • {plan.weeks} أسابيع • تنتهي {status.endDay}
               </Text>
               <Text style={[styles.label, { color: colors.textMuted }]}>ورد اليوم</Text>
               {status.today ? (
@@ -114,6 +131,9 @@ export default function PlanScreen() {
               <Pressable onPress={() => router.push("/drill")} style={[styles.btn, { borderColor: colors.gold, flex: 1 }]}>
                 <Text style={{ color: colors.gold }}>التسميع</Text>
               </Pressable>
+              <Pressable onPress={() => router.push("/map")} style={[styles.btn, { borderColor: colors.gold, flex: 1 }]}>
+                <Text style={{ color: colors.gold }}>خريطة الحفظ</Text>
+              </Pressable>
               <Pressable onPress={stop} style={[styles.btn, { borderColor: colors.border, flex: 1 }]}>
                 <Text style={{ color: colors.textSecondary }}>إلغاء الخطة</Text>
               </Pressable>
@@ -123,8 +143,28 @@ export default function PlanScreen() {
           <>
             <Text style={[styles.small, { color: colors.textSecondary }]}>اختر ما تريد حفظه والمدة، وتقسّم الخطة الآيات على الأيام بالتساوي.</Text>
             <View style={styles.row}>
-              <View style={{ flex: 1 }}><SurahPicker label="من سورة" value={draft.fromSurah} onChange={(n) => setDraft({ ...draft, fromSurah: n, toSurah: Math.max(n, draft.toSurah) })} /></View>
-              <View style={{ flex: 1 }}><SurahPicker label="إلى سورة" value={draft.toSurah} onChange={(n) => setDraft({ ...draft, toSurah: n, fromSurah: Math.min(n, draft.fromSurah) })} /></View>
+              <View style={{ flex: 1 }}><SurahPicker label="من سورة" value={draft.fromSurah} onChange={(n) => setDraft({ ...draft, fromSurah: n, toSurah: Math.max(n, draft.toSurah), fromVerse: undefined })} /></View>
+              <View style={{ flex: 1 }}><SurahPicker label="إلى سورة" value={draft.toSurah} onChange={(n) => setDraft({ ...draft, toSurah: n, fromSurah: Math.min(n, draft.fromSurah), toVerse: undefined })} /></View>
+            </View>
+            <View style={styles.row}>
+              {(["fromVerse", "toVerse"] as const).map((k) => {
+                const max = SURAHS[(k === "fromVerse" ? draft.fromSurah : draft.toSurah) - 1].versesCount;
+                const val = draft[k] ?? (k === "fromVerse" ? 1 : max);
+                return (
+                  <View key={k} style={[styles.stepper, paper.surface("soft")]}>
+                    <Text style={[styles.small, { color: colors.textMuted }]}>{k === "fromVerse" ? "من الآية" : "إلى الآية"}</Text>
+                    <View style={styles.stepRow}>
+                      <Pressable onPress={() => setVerse(k, -1)} onLongPress={() => setVerse(k, -10)} hitSlop={8} accessibilityLabel="أنقص">
+                        <Ionicons name="remove-circle-outline" size={24} color={colors.gold} />
+                      </Pressable>
+                      <Text style={[styles.pickerValue, { color: colors.textPrimary }]}>{val}</Text>
+                      <Pressable onPress={() => setVerse(k, 1)} onLongPress={() => setVerse(k, 10)} hitSlop={8} accessibilityLabel="زد">
+                        <Ionicons name="add-circle-outline" size={24} color={colors.gold} />
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
             <Text style={[styles.section, { color: colors.gold }]}>المدة (أسابيع)</Text>
             <View style={styles.chips}>
@@ -180,6 +220,8 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: "row", justifyContent: "space-between", alignSelf: "stretch", paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   btn: { borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
   picker: { borderRadius: 10, padding: 10, gap: 2 },
+  stepper: { flex: 1, borderRadius: 10, padding: 10, gap: 4, alignItems: "center" },
+  stepRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   pickerValue: { fontSize: 16, fontWeight: "600", textAlign: "auto" },
   backdrop: { flex: 1, backgroundColor: "#0008", justifyContent: "center", padding: 24 },
   sheet: { borderRadius: 12, maxHeight: "80%", overflow: "hidden" },

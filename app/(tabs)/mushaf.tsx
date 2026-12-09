@@ -21,6 +21,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useSurface } from "@/utils/useSurface";
 import { useTopPadding } from "@/utils/layout";
 import { useSettings } from "@/contexts/SettingsContext";
+import { fmtDigits } from "@/utils/digits";
 import { getFontSizeMultiplier, SURAH_DISPLAY_FONT } from "@/constants/themes";
 import { useMastery } from "@/contexts/MasteryContext";
 import { SURAHS } from "@/constants/quranData";
@@ -184,6 +185,7 @@ function VerseRun({
   onVersePress: (surah: number, verse: number) => void;
   onVerseLongPress: (surah: number, verse: number) => void;
 }) {
+  const { arabicDigits } = useSettings();
   const markerSize = fontSize * 0.6;
   let best = 0;
   for (const v of entry.verses) {
@@ -208,7 +210,7 @@ function VerseRun({
                 <Text key={i}>{seg.text}</Text>
               ),
             )}
-            <Text style={{ color: colors.rubric, fontSize: markerSize }}>{` ﴿${v.verseNumber}﴾${notes[verseKey(entry.surahNumber, v.verseNumber)]?.note ? "✎" : ""} `}</Text>
+            <Text style={{ color: colors.rubric, fontSize: markerSize }}>{` ﴿${fmtDigits(v.verseNumber, arabicDigits)}﴾${notes[verseKey(entry.surahNumber, v.verseNumber)]?.note ? "✎" : ""} `}</Text>
           </Text>
         ))}
       </Text>

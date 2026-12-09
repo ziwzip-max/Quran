@@ -1,26 +1,69 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useSurface } from "@/utils/useSurface";
 import { SURAHS } from "@/constants/quranData";
 import { NAMES_OF_ALLAH, THEMES_INDEX } from "@/constants/themesIndex";
+import { NAME_MEANINGS } from "@/constants/namesMeanings";
+import { namesQuestion, type NamesQuestion } from "@/utils/namesQuiz";
 
 const surahName = (n: number) => SURAHS[n - 1].nameArabic.replace(/^سُورَةُ\s*/u, "");
+
+function NamesQuiz() {
+  const { colors } = useSettings();
+  const paper = useSurface();
+  const [q, setQ] = useState<NamesQuestion>(() => namesQuestion());
+  const [picked, setPicked] = useState<number | null>(null);
+  const [score, setScore] = useState({ ok: 0, total: 0 });
+  const choose = (i: number) => {
+    if (picked !== null) return;
+    setPicked(i);
+    setScore((s) => ({ ok: s.ok + (i === q.answer ? 1 : 0), total: s.total + 1 }));
+  };
+  return (
+    <View style={[styles.quiz, paper.surface("strong")]}>
+      <View style={styles.head}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>أيّ اسم معناه:</Text>
+        <Text style={[styles.small, { color: colors.textMuted }]}>{score.ok}/{score.total}</Text>
+      </View>
+      <Text style={[styles.question, { color: colors.gold }]}>«{NAME_MEANINGS[q.answer]}»</Text>
+      <View style={styles.grid}>
+        {q.choices.map((i) => {
+          const state = picked === null ? "idle" : i === q.answer ? "right" : i === picked ? "wrong" : "idle";
+          const border = state === "right" ? colors.success : state === "wrong" ? colors.error : colors.border;
+          return (
+            <Pressable key={i} onPress={() => choose(i)} accessibilityRole="button"
+              style={[styles.choice, { borderColor: border, backgroundColor: state === "idle" ? "transparent" : border + "22" }]}>
+              <Text style={[styles.nameText, { color: colors.textPrimary }]}>{NAMES_OF_ALLAH[i]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {picked !== null && (
+        <Pressable onPress={() => { setQ(namesQuestion()); setPicked(null); }} accessibilityRole="button" style={[styles.next, { backgroundColor: colors.gold }]}>
+          <Text style={{ color: colors.bgDark, fontWeight: "700", fontSize: 15 }}>سؤال آخر</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
 
 export default function ThemesScreen() {
   const { colors, arabicFontFamily } = useSettings();
   const paper = useSurface();
-  const [tab, setTab] = useState<"themes" | "names">("themes");
-  const [open, setOpen] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ open?: string; tab?: string }>();
+  const [tab, setTab] = useState<"themes" | "names" | "quiz">(params.tab === "names" ? "names" : "themes");
+  const [open, setOpen] = useState<string | null>(typeof params.open === "string" ? params.open : null);
+  const [flipped, setFlipped] = useState<number | null>(null);
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bgDark }]}>
       <ScreenHeader title="المواضيع والأسماء الحسنى" titleFont="IBMPlexSansArabic_400Regular" titleSize={18} />
       <View style={styles.tabs}>
-        {([["themes", "مواضيع القرآن"], ["names", "أسماء الله الحسنى"]] as const).map(([k, label]) => (
+        {([["themes", "مواضيع القرآن"], ["names", "الأسماء الحسنى"], ["quiz", "اختبار الأسماء"]] as const).map(([k, label]) => (
           <Pressable
             key={k}
             onPress={() => setTab(k)}
@@ -64,15 +107,24 @@ export default function ThemesScreen() {
             );
           })}
         {tab === "names" && (
-          <View style={styles.grid}>
-            {NAMES_OF_ALLAH.map((n, i) => (
-              <View key={n} style={[styles.name, paper.surface("soft")]}>
-                <Text style={[styles.tiny, { color: colors.textMuted }]}>{i + 1}</Text>
-                <Text style={[styles.nameText, { color: colors.textPrimary }]}>{n}</Text>
-              </View>
-            ))}
-          </View>
+          <>
+            <Text style={[styles.small, { color: colors.textMuted, textAlign: "auto" }]}>اضغط على الاسم لترى معناه.</Text>
+            <View style={styles.grid}>
+              {NAMES_OF_ALLAH.map((n, i) => {
+                const shown = flipped === i;
+                return (
+                  <Pressable key={n} onPress={() => setFlipped(shown ? null : i)} accessibilityRole="button" accessibilityLabel={`${n}: ${NAME_MEANINGS[i]}`}
+                    style={[styles.name, shown ? styles.nameOpen : null, paper.surface(shown ? "strong" : "soft"), shown ? { borderColor: colors.gold, borderWidth: 1 } : null]}>
+                    <Text style={[styles.tiny, { color: colors.textMuted }]}>{i + 1}</Text>
+                    <Text style={[styles.nameText, { color: shown ? colors.gold : colors.textPrimary }]}>{n}</Text>
+                    {shown && <Text style={[styles.meaning, { color: colors.textSecondary }]}>{NAME_MEANINGS[i]}</Text>}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
         )}
+        {tab === "quiz" && <NamesQuiz />}
       </ScrollView>
     </View>
   );
@@ -93,5 +145,11 @@ const styles = StyleSheet.create({
   arabic: { fontSize: 20, lineHeight: 38, textAlign: "auto", writingDirection: "rtl" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   name: { width: "31%", flexGrow: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center", gap: 2 },
+  nameOpen: { width: "100%", paddingHorizontal: 12 },
+  meaning: { fontSize: 14, lineHeight: 22, textAlign: "center" },
+  quiz: { borderRadius: 12, padding: 14, gap: 12 },
+  question: { fontSize: 17, lineHeight: 28, textAlign: "center", fontWeight: "700" },
+  choice: { width: "47%", flexGrow: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  next: { borderRadius: 12, minHeight: 46, alignItems: "center", justifyContent: "center" },
   nameText: { fontSize: 19, fontFamily: "NotoNaskhArabic_400Regular" },
 });

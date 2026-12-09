@@ -42,6 +42,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
     arabicFontSize, setArabicFontSize,
     setTheme, setArabicFont, setAccentColor, setLineSpacing,
     setHideVerseNumbers, setShowVerseOfDay, setHighlightActiveVerse,
+    arabicDigits, setArabicDigits, bigText, setBigText,
     setReciterId, setPlaybackRate, setRepeatMode, setShowTajweed, setContinuousPlay, setQiraa, setTranslationLang,
     setNotifEnabled, setNotifHour, setNotifMinute,
     autoNightMode, setAutoNightMode, autoNightSource, setAutoNightSource,
@@ -519,6 +520,24 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                     thumbColor={hideVerseNumbers ? colors.gold : colors.textMuted}
                   />
                   <Text style={[s.toggleLabel, { color: colors.textPrimary }]}>إخفاء أرقام الآيات</Text>
+                </View>
+                <View style={[s.toggleRow, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                  <Switch
+                    value={arabicDigits}
+                    onValueChange={setArabicDigits}
+                    trackColor={{ false: colors.bgDark, true: colors.gold + "80" }}
+                    thumbColor={arabicDigits ? colors.gold : colors.textMuted}
+                  />
+                  <Text style={[s.toggleLabel, { color: colors.textPrimary }]}>أرقام الآيات بالأرقام العربية (١٢٣)</Text>
+                </View>
+                <View style={[s.toggleRow, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                  <Switch
+                    value={bigText}
+                    onValueChange={setBigText}
+                    trackColor={{ false: colors.bgDark, true: colors.gold + "80" }}
+                    thumbColor={bigText ? colors.gold : colors.textMuted}
+                  />
+                  <Text style={[s.toggleLabel, { color: colors.textPrimary }]}>وضع الخط الكبير للقراءة</Text>
                 </View>
                 <View style={[s.toggleRow, { borderTopWidth: 1, borderTopColor: colors.border }]}>
                   <Switch

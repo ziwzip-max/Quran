@@ -9,6 +9,7 @@ import { TAFSIR_SOURCES, TAFSIR_SOURCE_KEY, fetchTafsir } from "@/utils/tafsirSo
 import { similarVerses } from "@/utils/mutashabihat";
 import { useStored } from "@/utils/useStored";
 import { fetchWordByWord, type WbwWord } from "@/utils/wordByWord";
+import { wordOccurrences } from "@/utils/arabicSearch";
 import { router } from "expo-router";
 import { HIGHLIGHTS, useAnnotations, verseKey, type HighlightColor } from "@/utils/annotations";
 
@@ -19,24 +20,47 @@ function WordByWord({ surahNum, verseNum, colors, arabicFont }: {
 }) {
   const [words, setWords] = useState<WbwWord[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
     setWords(null);
+    setPicked(null);
     setFailed(false);
     fetchWordByWord(surahNum, verseNum).then((w) => alive && setWords(w)).catch(() => alive && setFailed(true));
     return () => { alive = false; };
   }, [surahNum, verseNum]);
   if (failed) return <Text style={{ color: colors.textMuted, textAlign: "center", fontSize: 13 }}>تعذّر تحميل معاني الكلمات (يحتاج اتصالاً بالإنترنت أول مرة).</Text>;
   if (!words) return <ActivityIndicator color={colors.gold} />;
+  const occ = picked === null ? null : wordOccurrences(words[picked]?.arabic ?? "");
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, direction: "rtl" }}>
-      {words.map((w, i) => (
-        <View key={i} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, alignItems: "center", minWidth: 64 }}>
-          <Text style={{ fontSize: 20, lineHeight: 34, color: colors.textPrimary, fontFamily: arabicFont }}>{w.arabic}</Text>
-          <Text style={{ fontSize: 11, color: colors.textMuted }}>{w.translit}</Text>
-          <Text style={{ fontSize: 12, color: colors.gold, textAlign: "center", maxWidth: 120 }}>{w.meaning}</Text>
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, direction: "rtl" }}>
+        {words.map((w, i) => (
+          <Pressable key={i} onPress={() => setPicked(picked === i ? null : i)} accessibilityRole="button" accessibilityLabel={`مواضع كلمة ${w.arabic}`}
+            style={{ borderWidth: 1, borderColor: picked === i ? colors.gold : colors.border, backgroundColor: picked === i ? colors.gold + "18" : "transparent", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, alignItems: "center", minWidth: 64 }}>
+            <Text style={{ fontSize: 20, lineHeight: 34, color: colors.textPrimary, fontFamily: arabicFont }}>{w.arabic}</Text>
+            <Text style={{ fontSize: 11, color: colors.textMuted }}>{w.translit}</Text>
+            <Text style={{ fontSize: 12, color: colors.gold, textAlign: "center", maxWidth: 120 }}>{w.meaning}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {occ && (
+        <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, gap: 6 }}>
+          <Text style={{ color: colors.textPrimary, fontSize: 14, textAlign: "auto" }}>
+            {occ.count > 0
+              ? `وردت «${words[picked!].arabic}» بهذا اللفظ ${occ.count} مرة في ${occ.hits.length} آية`
+              : "لم يُعثر على هذا اللفظ بعينه في موضع آخر"}
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {occ.hits.filter((h) => !(h.surahNumber === surahNum && h.verseNumber === verseNum)).slice(0, 8).map((h) => (
+              <Pressable key={`${h.surahNumber}:${h.verseNumber}`} onPress={() => router.push({ pathname: "/surah/[id]", params: { id: String(h.surahNumber), verse: String(h.verseNumber) } })}
+                accessibilityRole="button" style={{ borderRadius: 999, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 4 }}>
+                <Text style={{ color: colors.gold, fontSize: 12 }}>{`${SURAHS[h.surahNumber - 1].nameArabic} ${h.verseNumber}`}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
-      ))}
+      )}
     </View>
   );
 }
