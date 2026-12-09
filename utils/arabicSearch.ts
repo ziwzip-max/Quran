@@ -81,3 +81,21 @@ export function highlightWords(text: string, query: string): { text: string; hit
     return { text: part, hit };
   });
 }
+
+/** Whole-word occurrences of one Quranic word: how many times it appears and in which verses. */
+export function wordOccurrences(word: string): { count: number; hits: VerseHit[] } {
+  const [a, b] = normalizeText(word.trim());
+  const targets = new Set([a, b].filter((w) => w.length > 0 && !w.includes(" ")));
+  if (!targets.size) return { count: 0, hits: [] };
+  index ??= SURAHS.flatMap((s) => s.verses.map((v) => ({ surahNumber: s.number, verseNumber: v.number, forms: normalizeText(v.text) })));
+  let count = 0;
+  const hits: VerseHit[] = [];
+  for (const e of index) {
+    const words0 = e.forms[0].split(" ");
+    const words1 = e.forms[1].split(" ");
+    let n = 0;
+    for (let i = 0; i < words0.length; i++) if (targets.has(words0[i]) || targets.has(words1[i] ?? "")) n++;
+    if (n) { count += n; hits.push({ surahNumber: e.surahNumber, verseNumber: e.verseNumber }); }
+  }
+  return { count, hits };
+}

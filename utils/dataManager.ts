@@ -28,6 +28,8 @@ export const ALL_DATA_KEYS = [
   "al_hifz_mem_plan",
   "al_hifz_great_read",
   "al_hifz_sessions",
+  "al_hifz_tajweed_learnt",
+  "al_hifz_journeys",
   "al_hifz_verse_reviews",
   "al_hifz_playlist",
   "al_hifz_tafsir_source",

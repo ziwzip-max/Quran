@@ -17,6 +17,8 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useNavigation, router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { verseTags } from "@/utils/verseTags";
+import { VerseImageSheet, type ShareVerse } from "@/components/VerseImageSheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSurface } from "@/utils/useSurface";
@@ -34,7 +36,6 @@ import { parseTajweed, withJoiners, TAJWEED_COLORS, TAJWEED_RULES, TajweedRule }
 import { TajweedPopup, TajweedLegend } from "@/components/TajweedPopup";
 import { fetchQaloonSurah } from "@/utils/quranApi";
 import { EDITIONS, fetchEditionSurah, TRANSLATION_CREDITS } from "@/utils/quranTexts";
-import { shareText, verseShareText } from "@/utils/share";
 import { groupPassages, stepPassage } from "@/utils/passages";
 import { RangeRepeatSheet } from "@/components/RangeRepeatSheet";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -173,6 +174,7 @@ function VerseItem({
   const rawText = overrideText ?? verse.text;
   const normalizedRaw = rawText.normalize("NFC");
   const bism = overrideText ? QALOON_BISMILLAH : BISMILLAH;
+  const tags = verseTags(surahNum, verse.number);
   const displayText =
     stripBismillah && normalizedRaw.startsWith(bism) && bism.length > 0
       ? rawText.slice(bism.length).trimStart()
@@ -274,6 +276,23 @@ function VerseItem({
       {translation ? (
         <Text style={[styles.translationText, { color: colors.textSecondary }]}>{translation}</Text>
       ) : null}
+      {tags.length > 0 && (
+        <View style={styles.tagRow}>
+          {tags.slice(0, 3).map((t) => (
+            <Pressable
+              key={t.kind + t.target}
+              onPress={() => t.kind === "theme"
+                ? router.push({ pathname: "/themes", params: { open: t.target } })
+                : router.push({ pathname: "/great-verses", params: { open: t.target } })}
+              accessibilityRole="button"
+              style={[styles.tagChip, { borderColor: colors.gold + "55", backgroundColor: colors.gold + "12" }]}
+            >
+              <Ionicons name={t.kind === "theme" ? "pricetag-outline" : "star-outline"} size={11} color={colors.gold} />
+              <Text style={{ color: colors.gold, fontSize: 11 }} numberOfLines={1}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -325,6 +344,7 @@ export default function SurahScreen() {
   const [navigatedRange, setNavigatedRange] = useState<[number, number] | null>(null);
   const [navigatedVerseNum, setNavigatedVerseNum] = useState<number | null>(null);
   const [tajweedGuideVisible, setTajweedGuideVisible] = useState(false);
+  const [shareVerse, setShareVerse] = useState<ShareVerse | null>(null);
   const [tafsirVerse, setTafsirVerse] = useState<{ surahNum: number; verseNum: number } | null>(null);
   const [jumpToVerseVisible, setJumpToVerseVisible] = useState(false);
   const [jumpToVerseInput, setJumpToVerseInput] = useState("");
@@ -1030,10 +1050,7 @@ export default function SurahScreen() {
               onTafsir={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setTafsirVerse({ surahNum: surahNumber, verseNum: item.number }); }}
               translation={translations[item.number - 1]}
               annotation={annotations[annotationKey(surahNumber, item.number)]}
-              onShare={async () => {
-                const how = await shareText(verseShareText(overrideText ?? item.text, surah.nameArabic, surahNumber, item.number));
-                if (how === "copied") showToast("تم نسخ الآية");
-              }}
+              onShare={() => setShareVerse({ text: overrideText ?? item.text, surahName: surah.nameArabic, surah: surahNumber, verse: item.number })}
             />
           );
         }}
@@ -1306,6 +1323,7 @@ export default function SurahScreen() {
         onClose={() => setTajweedPopup(null)}
       />
 
+      <VerseImageSheet verse={shareVerse} onClose={() => setShareVerse(null)} onCopied={() => showToast("تم نسخ الآية")} />
       <TafsirSheet verse={tafsirVerse} onClose={() => setTafsirVerse(null)} />
 
       <Modal
@@ -1459,6 +1477,8 @@ const fontBtnStyle: object = {
 };
 
 const styles = StyleSheet.create({
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  tagChip: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, maxWidth: 220 },
   autoScrollBar: {
     position: "absolute", bottom: 90, alignSelf: "center", zIndex: 20, flexDirection: "row", alignItems: "center", gap: 14,
     borderWidth: 1, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8,

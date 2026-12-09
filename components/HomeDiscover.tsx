@@ -9,10 +9,13 @@ import { useSurface } from "@/utils/useSurface";
 import { MEM_PLAN_KEY, formatPortion, learntCount, planLabel, planStatus, type MemPlan } from "@/utils/memPlan";
 import { ADHKAR_KEY, TASBIH_KEY, localDay, nextFastingDay, type TasbihState } from "@/utils/worship";
 import { PRAYER_SETTINGS_KEY } from "@/utils/prayerSettings";
+import { KHATMA_KEY, behindBy, dayRange, planDay, type Khatma } from "@/utils/khatma";
+import { TOTAL_PAGES } from "@/utils/pages";
 import { ADHKAR, ADHKAR_TITLES, currentAdhkarSet } from "@/constants/adhkarData";
 import { BUILT_IN_DUAS } from "@/constants/duaaData";
 import { GREAT_VERSES, greatKey, greatVerseOfDay } from "@/constants/greatVerses";
 import { THEMES_INDEX } from "@/constants/themesIndex";
+import { JOURNEYS } from "@/constants/journeys";
 import { SURAHS } from "@/constants/quranData";
 
 interface Live {
@@ -20,14 +23,15 @@ interface Live {
   tasbihToday: number;
   adhkarDone: number;
   hijriOffset: number;
+  khatma: Khatma | null;
 }
 
 /** Reads the small bits of saved state the home tiles show, again each time the tab gets focus. */
 function useLive(): Live {
-  const [live, setLive] = useState<Live>({ plan: null, tasbihToday: 0, adhkarDone: 0, hijriOffset: 0 });
+  const [live, setLive] = useState<Live>({ plan: null, tasbihToday: 0, adhkarDone: 0, hijriOffset: 0, khatma: null });
   useFocusEffect(useCallback(() => {
     let alive = true;
-    AsyncStorage.multiGet([MEM_PLAN_KEY, TASBIH_KEY, ADHKAR_KEY, PRAYER_SETTINGS_KEY]).then((rows) => {
+    AsyncStorage.multiGet([MEM_PLAN_KEY, TASBIH_KEY, ADHKAR_KEY, PRAYER_SETTINGS_KEY, KHATMA_KEY]).then((rows) => {
       if (!alive) return;
       const get = <T,>(i: number): T | null => {
         try { return rows[i][1] ? (JSON.parse(rows[i][1]!) as T) : null; } catch { return null; }
@@ -42,6 +46,7 @@ function useLive(): Live {
         tasbihToday: tasbih?.daily?.[today] ?? 0,
         adhkarDone: ADHKAR[set].filter((d) => (counts[d.id] ?? 0) >= d.count).length,
         hijriOffset: get<{ hijriOffset?: number }>(3)?.hijriOffset ?? 0,
+        khatma: get<Khatma>(4),
       });
     }).catch(() => {});
     return () => { alive = false; };
@@ -76,9 +81,37 @@ function PlanCard({ plan }: { plan: MemPlan }) {
   );
 }
 
+function KhatmaCard({ k }: { k: Khatma }) {
+  const { colors } = useSettings();
+  const paper = useSurface();
+  const day = planDay(k);
+  const [from, to] = dayRange(k.days, day);
+  const done = k.donePage >= TOTAL_PAGES;
+  const todayDone = k.donePage >= to;
+  const late = behindBy(k);
+  const pct = Math.min(1, k.donePage / TOTAL_PAGES);
+  const line = done
+    ? "أتممت الختمة، تقبّل الله"
+    : todayDone
+      ? "أتممت ورد اليوم"
+      : `ورد اليوم: الصفحات ${Math.max(from, k.donePage + 1)}–${to}${late > 0 ? ` · متأخر ${late} صفحة` : ""}`;
+  return (
+    <Pressable onPress={() => router.push("/khatma")} accessibilityRole="button" accessibilityLabel={`الختمة: ${line}`} style={[styles.planCard, paper.surface("strong")]}>
+      <View style={[styles.ring, { borderColor: colors.border }]}>
+        <Text style={[styles.ringText, { color: colors.gold }]}>{Math.round(pct * 100)}%</Text>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[styles.planTitle, { color: colors.textPrimary }]} numberOfLines={1}>الختمة: اليوم {day + 1} من {k.days}</Text>
+        <Text style={[styles.planLine, { color: late > 0 && !todayDone ? colors.error : colors.textSecondary }]} numberOfLines={1}>{line}</Text>
+      </View>
+      <Text style={[styles.planGo, { color: colors.gold }]}>{todayDone ? "عرض" : "اقرأ"}</Text>
+    </Pressable>
+  );
+}
+
 type Tile = { href: Href; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap };
 
-/** Home "Discover" section: memorisation plan, a 3×3 grid to every secondary screen, and a verse to reflect on. */
+/** Home "Discover" section: memorisation plan, a 4×3 grid to every secondary screen, and a verse to reflect on. */
 export function HomeDiscover() {
   const { colors } = useSettings();
   const paper = useSurface();
@@ -97,11 +130,15 @@ export function HomeDiscover() {
     { href: "/plan", label: "خطة الحفظ", sub: live.plan ? "خطتك جارية" : "أنشئ خطة", icon: "map-outline" },
     { href: "/drill", label: "التسميع", sub: "اختبر حفظك", icon: "mic-outline" },
     { href: "/playlists", label: "الاستماع", sub: "قوائم وقرّاء", icon: "headset-outline" },
+    { href: "/journeys", label: "قصص الأنبياء", sub: `${JOURNEYS.length} رحلات`, icon: "trail-sign-outline" },
+    { href: "/tajweed", label: "التجويد", sub: "دروس واختبار", icon: "color-palette-outline" },
+    { href: { pathname: "/themes", params: { tab: "names" } }, label: "الأسماء الحسنى", sub: "المعاني واختبار", icon: "sparkles-outline" },
   ];
 
   return (
     <View style={styles.wrap}>
       {live.plan && <PlanCard plan={live.plan} />}
+      {live.khatma && <KhatmaCard k={live.khatma} />}
       <View style={styles.sectionHead}>
         <Text style={[styles.section, { color: colors.textPrimary }]}>اكتشف</Text>
         <Text style={[styles.sectionSub, { color: colors.textMuted }]}>كل المحتوى في مكان واحد</Text>
