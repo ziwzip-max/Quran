@@ -4,38 +4,9 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import { resetAnnotations } from "@/utils/annotations";
+import { ALL_DATA_KEYS } from "@/utils/dataKeys";
 
-export const ALL_DATA_KEYS = [
-  "al_hifz_bookmarks",
-  "al_hifz_mastery",
-  "al_hifz_daily_counts",
-  "al_hifz_settings",
-  "al_hifz_history",
-  "al_hifz_reviews",
-  "al_hifz_pins",
-  "al_hifz_last_surah",
-  "al_hifz_search_history",
-  "al_hifz_prayer",
-  "al_hifz_notes",
-  "al_hifz_goal",
-  "al_hifz_khatma",
-  "al_hifz_page_marks",
-  "al_hifz_widget",
-  "al_hifz_prayer_log",
-  "al_hifz_tasbih",
-  "al_hifz_tasbih_vibrate",
-  "al_hifz_ramadan",
-  "al_hifz_mem_plan",
-  "al_hifz_great_read",
-  "al_hifz_sessions",
-  "al_hifz_tajweed_learnt",
-  "al_hifz_journeys",
-  "al_hifz_recordings",
-  "al_hifz_zakat",
-  "al_hifz_verse_reviews",
-  "al_hifz_playlist",
-  "al_hifz_tafsir_source",
-];
+export { ALL_DATA_KEYS };
 
 export interface ExportData {
   version: number;

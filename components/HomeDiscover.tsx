@@ -13,6 +13,10 @@ import { KHATMA_KEY, behindBy, dayRange, planDay, type Khatma } from "@/utils/kh
 import { TOTAL_PAGES } from "@/utils/pages";
 import { DEFAULT_PLACE, computeTimes, formatCountdown, formatTime, placeInfo, type Place } from "@/utils/prayerTimes";
 import { seasonOf } from "@/utils/season";
+import { useStored } from "@/utils/useStored";
+import { DEFAULT_HOME_LAYOUT, HOME_LAYOUT_KEY, orderTiles, type HomeLayout, type HomeSection } from "@/utils/homeLayout";
+import { HomeCustomize } from "@/components/HomeCustomize";
+import { PROFILES_KEY, type Profile, type Profiles } from "@/utils/profiles";
 import { ADHKAR, ADHKAR_TITLES, currentAdhkarSet } from "@/constants/adhkarData";
 import { BUILT_IN_DUAS } from "@/constants/duaaData";
 import { GREAT_VERSES, greatKey, greatVerseOfDay } from "@/constants/greatVerses";
@@ -27,14 +31,15 @@ interface Live {
   hijriOffset: number;
   khatma: Khatma | null;
   place: Place;
+  profile: Profile | null;
 }
 
 /** Reads the small bits of saved state the home tiles show, again each time the tab gets focus. */
 function useLive(): Live {
-  const [live, setLive] = useState<Live>({ plan: null, tasbihToday: 0, adhkarDone: 0, hijriOffset: 0, khatma: null, place: DEFAULT_PLACE });
+  const [live, setLive] = useState<Live>({ plan: null, tasbihToday: 0, adhkarDone: 0, hijriOffset: 0, khatma: null, place: DEFAULT_PLACE, profile: null });
   useFocusEffect(useCallback(() => {
     let alive = true;
-    AsyncStorage.multiGet([MEM_PLAN_KEY, TASBIH_KEY, ADHKAR_KEY, PRAYER_SETTINGS_KEY, KHATMA_KEY]).then((rows) => {
+    AsyncStorage.multiGet([MEM_PLAN_KEY, TASBIH_KEY, ADHKAR_KEY, PRAYER_SETTINGS_KEY, KHATMA_KEY, PROFILES_KEY]).then((rows) => {
       if (!alive) return;
       const get = <T,>(i: number): T | null => {
         try { return rows[i][1] ? (JSON.parse(rows[i][1]!) as T) : null; } catch { return null; }
@@ -51,6 +56,7 @@ function useLive(): Live {
         hijriOffset: get<{ hijriOffset?: number }>(3)?.hijriOffset ?? 0,
         place: get<{ place?: Place }>(3)?.place ?? DEFAULT_PLACE,
         khatma: get<Khatma>(4),
+        profile: (() => { const p = get<Profiles>(5); return p && p.list.length > 1 ? p.list.find((x) => x.id === p.active) ?? null : null; })(),
       });
     }).catch(() => {});
     return () => { alive = false; };
@@ -174,43 +180,62 @@ function SeasonCard({ live }: { live: Live }) {
   );
 }
 
-type Tile = { href: Href; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap };
+type Tile = { id: string; href: Href; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap };
 
 /** Home "Discover" section: memorisation plan, a 4×3 grid to every secondary screen, and a verse to reflect on. */
 export function HomeDiscover() {
   const { colors } = useSettings();
   const paper = useSurface();
   const live = useLive();
+  const [layout, setLayout] = useStored<HomeLayout>(HOME_LAYOUT_KEY, DEFAULT_HOME_LAYOUT);
+  const [editing, setEditing] = useState(false);
   const set = currentAdhkarSet(new Date().getHours());
   const g = greatVerseOfDay();
   const gRef = `${SURAHS[g.surah - 1].nameArabic.replace(/^سُورَةُ\s*/u, "")} ${g.from === g.to ? g.from : `${g.from}–${g.to}`}`;
 
   const tiles: Tile[] = [
-    { href: "/great-verses", label: "آيات مختارة", sub: `${GREAT_VERSES.length} آية`, icon: "star-outline" },
-    { href: "/dua", label: "الأدعية", sub: `${BUILT_IN_DUAS.length} دعاء`, icon: "hand-left-outline" },
-    { href: "/worship", label: "العبادات", sub: `${ADHKAR_TITLES[set]} ${live.adhkarDone}/${ADHKAR[set].length}`, icon: "sunny-outline" },
-    { href: "/tasbih", label: "السبحة", sub: live.tasbihToday ? `${live.tasbihToday} اليوم` : "ابدأ التسبيح", icon: "ellipse-outline" },
-    { href: "/calendar", label: "التقويم", sub: nextFastingDay(new Date(), live.hijriOffset) ?? "التقويم الهجري", icon: "calendar-number-outline" },
-    { href: "/themes", label: "المواضيع", sub: `${THEMES_INDEX.length} موضوعًا`, icon: "pricetags-outline" },
-    { href: "/plan", label: "خطة الحفظ", sub: live.plan ? "خطتك جارية" : "أنشئ خطة", icon: "map-outline" },
-    { href: "/drill", label: "التسميع", sub: "اختبر حفظك", icon: "mic-outline" },
-    { href: "/playlists", label: "الاستماع", sub: "قوائم وقرّاء", icon: "headset-outline" },
-    { href: "/journeys", label: "قصص الأنبياء", sub: `${JOURNEYS.length} رحلات`, icon: "trail-sign-outline" },
-    { href: "/tajweed", label: "التجويد", sub: "دروس واختبار", icon: "color-palette-outline" },
-    { href: { pathname: "/themes", params: { tab: "names" } }, label: "الأسماء الحسنى", sub: "المعاني واختبار", icon: "sparkles-outline" },
+    { id: "great", href: "/great-verses", label: "آيات مختارة", sub: `${GREAT_VERSES.length} آية`, icon: "star-outline" },
+    { id: "dua", href: "/dua", label: "الأدعية", sub: `${BUILT_IN_DUAS.length} دعاء`, icon: "hand-left-outline" },
+    { id: "worship", href: "/worship", label: "العبادات", sub: `${ADHKAR_TITLES[set]} ${live.adhkarDone}/${ADHKAR[set].length}`, icon: "sunny-outline" },
+    { id: "tasbih", href: "/tasbih", label: "السبحة", sub: live.tasbihToday ? `${live.tasbihToday} اليوم` : "ابدأ التسبيح", icon: "ellipse-outline" },
+    { id: "calendar", href: "/calendar", label: "التقويم", sub: nextFastingDay(new Date(), live.hijriOffset) ?? "التقويم الهجري", icon: "calendar-number-outline" },
+    { id: "themes", href: "/themes", label: "المواضيع", sub: `${THEMES_INDEX.length} موضوعًا`, icon: "pricetags-outline" },
+    { id: "plan", href: "/plan", label: "خطة الحفظ", sub: live.plan ? "خطتك جارية" : "أنشئ خطة", icon: "map-outline" },
+    { id: "drill", href: "/drill", label: "التسميع", sub: "اختبر حفظك", icon: "mic-outline" },
+    { id: "listen", href: "/playlists", label: "الاستماع", sub: "قوائم وقرّاء", icon: "headset-outline" },
+    { id: "journeys", href: "/journeys", label: "قصص الأنبياء", sub: `${JOURNEYS.length} رحلات`, icon: "trail-sign-outline" },
+    { id: "tajweed", href: "/tajweed", label: "التجويد", sub: "دروس واختبار", icon: "color-palette-outline" },
+    { id: "names", href: { pathname: "/themes", params: { tab: "names" } }, label: "الأسماء الحسنى", sub: "المعاني واختبار", icon: "sparkles-outline" },
+    { id: "kids", href: "/kids", label: "ركن الأطفال", sub: "جزء عمّ بالنجوم", icon: "happy-outline" },
+    { id: "family", href: "/profiles", label: "العائلة", sub: live.profile ? live.profile.name : "ملفات متعددة", icon: "people-outline" },
+    { id: "review", href: "/year", label: "حصاد العام", sub: "إحصاءاتك", icon: "trophy-outline" },
   ];
+
+  const show = (id: HomeSection) => !layout.hiddenSections.includes(id);
+  const shown = orderTiles(tiles, layout);
 
   return (
     <View style={styles.wrap}>
-      <SeasonCard live={live} />
-      {live.plan && <PlanCard plan={live.plan} />}
-      {live.khatma && <KhatmaCard k={live.khatma} />}
+      {live.profile && (
+        <Pressable onPress={() => router.push(live.profile!.kid ? "/kids" : "/profiles")} accessibilityRole="button"
+          style={[styles.profileChip, { borderColor: colors.gold + "66", backgroundColor: live.profile.kid ? "#F4C54233" : "transparent" }]}>
+          <Ionicons name={live.profile.kid ? "happy-outline" : "person-circle-outline"} size={18} color={colors.gold} />
+          <Text style={{ color: colors.textPrimary, fontSize: 13 }}>{live.profile.kid ? `ركن الأطفال · ${live.profile.name}` : `ملف ${live.profile.name}`}</Text>
+        </Pressable>
+      )}
+      {show("season") && <SeasonCard live={live} />}
+      {show("plan") && live.plan && <PlanCard plan={live.plan} />}
+      {show("khatma") && live.khatma && <KhatmaCard k={live.khatma} />}
       <View style={styles.sectionHead}>
         <Text style={[styles.section, { color: colors.textPrimary }]}>اكتشف</Text>
-        <Text style={[styles.sectionSub, { color: colors.textMuted }]}>كل المحتوى في مكان واحد</Text>
+        <Text style={[styles.sectionSub, { color: colors.textMuted, flex: 1 }]}>كل المحتوى في مكان واحد</Text>
+        <Pressable onPress={() => setEditing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="تخصيص الصفحة الرئيسية">
+          <Ionicons name="options-outline" size={20} color={colors.gold} />
+        </Pressable>
       </View>
-      <View style={styles.grid}>
-        {tiles.map((t) => (
+      <HomeCustomize visible={editing} onClose={() => setEditing(false)} layout={layout} setLayout={setLayout} tiles={tiles} />
+      {show("tiles") && <View style={styles.grid}>
+        {shown.map((t) => (
           <Pressable
             key={t.label}
             onPress={() => router.push(t.href)}
@@ -223,8 +248,8 @@ export function HomeDiscover() {
             <Text style={[styles.tileSub, { color: colors.textMuted }]} numberOfLines={1}>{t.sub}</Text>
           </Pressable>
         ))}
-      </View>
-      <Pressable
+      </View>}
+      {show("reflect") && <Pressable
         onPress={() => router.push({ pathname: "/great-verses", params: { open: greatKey(g) } })}
         accessibilityRole="button"
         accessibilityLabel={`آية للتدبّر: ${g.title}`}
@@ -235,12 +260,13 @@ export function HomeDiscover() {
           <Text style={[styles.reflectRef, { color: colors.textMuted }]}>{gRef}</Text>
         </View>
         <Text style={[styles.reflectMsg, { color: colors.textPrimary }]} numberOfLines={3}>{g.message}</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  profileChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   seasonCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 6 },
   seasonRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   seasonBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
@@ -251,7 +277,7 @@ const styles = StyleSheet.create({
   planTitle: { fontSize: 14, fontWeight: "700", textAlign: "auto" },
   planLine: { fontSize: 12, textAlign: "auto" },
   planGo: { fontSize: 13, fontWeight: "700" },
-  sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginTop: 4 },
+  sectionHead: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
   section: { fontSize: 16, fontWeight: "700" },
   sectionSub: { fontSize: 12 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

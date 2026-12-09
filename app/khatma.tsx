@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import React, { useCallback, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -52,7 +53,7 @@ export default function KhatmaScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.bgDark }]}>
-      <ScreenHeader title="الختمة" titleFont="IBMPlexSansArabic_400Regular" titleSize={18} />
+      <ScreenHeader title="الختمة" titleFont="IBMPlexSansArabic_400Regular" titleSize={18} right={<Pressable onPress={() => router.push("/group-khatma")} hitSlop={10} accessibilityRole="button" accessibilityLabel="ختمة جماعية"><Ionicons name="people-outline" size={22} color={colors.gold} /></Pressable>} />
       <ScrollView contentContainerStyle={styles.content}>
         {!k ? (
           <>

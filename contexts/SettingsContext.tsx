@@ -17,6 +17,12 @@ interface SettingsContextValue {
   accentColor: AccentColorName;
   lineSpacing: LineSpacingName;
   hideVerseNumbers: boolean;
+  /** Verse numbers in Arabic-Indic digits (٣) instead of Latin (3). */
+  arabicDigits: boolean;
+  /** Large-text reading: biggest Quran font and airy spacing (previous values restored when off). */
+  bigText: boolean;
+  setArabicDigits: (v: boolean) => void;
+  setBigText: (v: boolean) => void;
   showVerseOfDay: boolean;
   highlightActiveVerse: boolean;
   reciterId: string;
@@ -72,6 +78,8 @@ async function loadSettings() {
   }
 }
 
+const BIG_TEXT_SIZE = 44;
+
 async function saveSettings(patch: object) {
   try {
     const existing = await loadSettings();
@@ -88,6 +96,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [accentColor, setAccentColorState] = useState<AccentColorName>("vert");
   const [lineSpacing, setLineSpacingState] = useState<LineSpacingName>("normal");
   const [hideVerseNumbers, setHideVerseNumbersState] = useState(false);
+  const [arabicDigits, setArabicDigitsState] = useState(false);
+  const [bigText, setBigTextState] = useState(false);
+  const [bigTextPrev, setBigTextPrev] = useState<{ size: number; spacing: LineSpacingName } | null>(null);
   const [showVerseOfDay, setShowVerseOfDayState] = useState(true);
   const [highlightActiveVerse, setHighlightActiveVerseState] = useState(false);
   const [reciterId, setReciterIdState] = useState<string>(DEFAULT_RECITER_ID);
@@ -118,6 +129,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (p.accentColor) setAccentColorState(p.accentColor in ACCENT_COLORS ? p.accentColor : "vert");
     if (p.lineSpacing) setLineSpacingState(p.lineSpacing);
     if (p.hideVerseNumbers !== undefined) setHideVerseNumbersState(p.hideVerseNumbers);
+    if (p.arabicDigits !== undefined) setArabicDigitsState(p.arabicDigits);
+    if (p.bigText !== undefined) setBigTextState(p.bigText);
+    if (p.bigTextPrev !== undefined) setBigTextPrev(p.bigTextPrev);
     if (p.showVerseOfDay !== undefined) setShowVerseOfDayState(p.showVerseOfDay);
     if (p.highlightActiveVerse !== undefined) setHighlightActiveVerseState(p.highlightActiveVerse);
     if (p.reciterId) setReciterIdState(p.reciterId);
@@ -173,6 +187,22 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [autoNightMode, autoNightSource]);
   const setArabicFontSize = (s: number) => { setArabicFontSizeState(s); saveSettings({ arabicFontSize: s }); };
+  const setArabicDigits = (v: boolean) => { setArabicDigitsState(v); saveSettings({ arabicDigits: v }); };
+  const setBigText = (v: boolean) => {
+    setBigTextState(v);
+    if (v) {
+      const prev = { size: arabicFontSize, spacing: lineSpacing };
+      setBigTextPrev(prev);
+      setArabicFontSizeState(BIG_TEXT_SIZE);
+      setLineSpacingState("aéré");
+      saveSettings({ bigText: true, bigTextPrev: prev, arabicFontSize: BIG_TEXT_SIZE, lineSpacing: "aéré" });
+    } else {
+      const prev = bigTextPrev ?? { size: 30, spacing: "normal" as LineSpacingName };
+      setArabicFontSizeState(prev.size);
+      setLineSpacingState(prev.spacing);
+      saveSettings({ bigText: false, arabicFontSize: prev.size, lineSpacing: prev.spacing });
+    }
+  };
 
   const effectiveTheme = useMemo<ThemeName>(() => {
     if (autoNightMode && autoNightSource === "time") {
@@ -198,7 +228,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       theme, arabicFont, accentColor, lineSpacing,
-      hideVerseNumbers, showVerseOfDay, highlightActiveVerse,
+      hideVerseNumbers, showVerseOfDay, highlightActiveVerse, arabicDigits, bigText, setArabicDigits, setBigText,
       reciterId, playbackRate, repeatMode, showTajweed, continuousPlay, qiraa, translationLang, effectiveTheme,
       notifEnabled, notifHour, notifMinute, autoNightMode, autoNightSource, setAutoNightSource,
       arabicFontSize, setArabicFontSize,
@@ -209,12 +239,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       colors, arabicFontFamily, lineSpacingValue,
       reloadFromStorage,
     }),
+    // setBigText reads arabicFontSize, lineSpacing and bigTextPrev, which are listed below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       theme, arabicFont, accentColor, lineSpacing,
-      hideVerseNumbers, showVerseOfDay, highlightActiveVerse,
+      hideVerseNumbers, showVerseOfDay, highlightActiveVerse, arabicDigits, bigText, bigTextPrev,
       reciterId, playbackRate, repeatMode, showTajweed, continuousPlay, qiraa, translationLang, effectiveTheme,
       notifEnabled, notifHour, notifMinute, autoNightMode, autoNightSource,
-      arabicFontSize,
+      arabicFontSize, lineSpacing,
       colors, arabicFontFamily, lineSpacingValue,
       reloadFromStorage,
     ]

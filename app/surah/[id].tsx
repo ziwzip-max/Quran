@@ -18,6 +18,7 @@ import {
 import { useLocalSearchParams, useNavigation, router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { verseTags } from "@/utils/verseTags";
+import { fmtDigits } from "@/utils/digits";
 import { VerseImageSheet, type ShareVerse } from "@/components/VerseImageSheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -159,7 +160,7 @@ function VerseItem({
   translation?: string;
   onShare: () => void;
 }) {
-  const { colors } = useSettings();
+  const { colors, arabicDigits } = useSettings();
   const scale = useRef(new Animated.Value(1)).current;
 
   const handleToggle = () => {
@@ -216,7 +217,7 @@ function VerseItem({
       <View style={styles.verseHeader}>
         <View style={styles.verseHeaderLeft}>
           {!hideNumbers && (
-            <Text style={[styles.verseMarker, { color: colors.rubric }]}>{`\u200F\uFD3F${verse.number}\uFD3E`}</Text>
+            <Text style={[styles.verseMarker, { color: colors.rubric }]}>{`\u200F\uFD3F${fmtDigits(verse.number, arabicDigits)}\uFD3E`}</Text>
           )}
         </View>
         <View style={styles.verseHeaderRight}>

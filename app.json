@@ -120,7 +120,18 @@
           ]
         }
       ],
-      "./plugins/with-rtl.cjs"
+      "./plugins/with-rtl.cjs",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "لتسجيل تلاوتك والبحث عن الآية بالصوت",
+          "speechRecognitionPermission": "للتعرّف على الآية من تلاوتك",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "./plugins/with-tasbih-tile.cjs"
     ],
     "experiments": {
       "typedRoutes": true,
