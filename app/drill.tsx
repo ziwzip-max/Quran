@@ -10,7 +10,9 @@ import { useSurface } from "@/utils/useSurface";
 import { useStored } from "@/utils/useStored";
 import { SURAHS } from "@/constants/quranData";
 import { levelAfterReview, reviewTimeAfter, type ReviewRating } from "@/utils/srs";
-import { VERSE_REVIEWS_KEY, promptLength, vkey, weakestFirst, type DrillVerse } from "@/utils/verseDrill";
+import { VERSE_REVIEWS_KEY, dueVerseCount, promptLength, vkey, weakestFirst, type DrillVerse } from "@/utils/verseDrill";
+import { FadeMode, NeighbourMode, OrderMode, SurahMode } from "@/components/QuizModes";
+import { router, useLocalSearchParams } from "expo-router";
 import { checkContinuation, similarVerses } from "@/utils/mutashabihat";
 import { TOTAL_PAGES, pageOf, versesOfPage } from "@/utils/pages";
 
@@ -265,14 +267,43 @@ function PageMode() {
   );
 }
 
+const MODES = [
+  ["continue", "أكمل الآية"],
+  ["neighbour", "قبلها وبعدها"],
+  ["surah", "أيّ سورة؟"],
+  ["order", "رتّب الكلمات"],
+  ["fade", "إخفاء تدريجي"],
+  ["page", "اختبار صفحة"],
+] as const;
+type Mode = (typeof MODES)[number][0];
+
 export default function DrillScreen() {
   const { colors } = useSettings();
-  const [mode, setMode] = useState<"continue" | "page">("continue");
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<Mode>(() => (MODES.some(([k]) => k === params.mode) ? (params.mode as Mode) : "continue"));
+  const { masteryMap } = useMastery();
+  const [verseReviews] = useStored<Record<string, number>>(VERSE_REVIEWS_KEY, {});
+  const due = dueVerseCount(masteryMap, verseReviews);
   return (
     <View style={[styles.fill, { backgroundColor: colors.bgDark }]}>
-      <ScreenHeader title="التسميع" titleFont="IBMPlexSansArabic_400Regular" titleSize={18} />
-      <View style={styles.tabs}>
-        {([["continue", "أكمل الآية"], ["page", "اختبار صفحة"]] as const).map(([k, label]) => (
+      <ScreenHeader
+        title="التسميع"
+        titleFont="IBMPlexSansArabic_400Regular"
+        titleSize={18}
+        right={
+          <Pressable onPress={() => router.push("/sessions")} hitSlop={8} accessibilityRole="button" accessibilityLabel="جلسات التسميع">
+            <Ionicons name="people-outline" size={22} color={colors.textSecondary} />
+          </Pressable>
+        }
+      />
+      {due > 0 && (
+        <Pressable onPress={() => setMode("continue")} style={[styles.dueBar, { backgroundColor: colors.gold + "18" }]} accessibilityRole="button">
+          <Ionicons name="alarm-outline" size={16} color={colors.gold} />
+          <Text style={{ color: colors.gold, fontSize: 13 }}>{due} آية مستحقة للمراجعة اليوم</Text>
+        </Pressable>
+      )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
+        {MODES.map(([k, label]) => (
           <Pressable
             key={k}
             onPress={() => setMode(k)}
@@ -283,9 +314,14 @@ export default function DrillScreen() {
             <Text style={{ color: mode === k ? colors.gold : colors.textSecondary }}>{label}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {mode === "continue" ? <ContinueMode /> : <PageMode />}
+        {mode === "continue" && <ContinueMode />}
+        {mode === "page" && <PageMode />}
+        {mode === "neighbour" && <NeighbourMode />}
+        {mode === "surah" && <SurahMode />}
+        {mode === "order" && <OrderMode />}
+        {mode === "fade" && <FadeMode />}
       </ScrollView>
     </View>
   );
@@ -293,7 +329,9 @@ export default function DrillScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  tabs: { flexDirection: "row", gap: 8, padding: 12, paddingBottom: 4 },
+  tabs: { flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingVertical: 8, alignItems: "center" },
+  tabsScroll: { flexGrow: 0, flexShrink: 0, minHeight: 52 },
+  dueBar: { flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 12, marginTop: 8, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   content: { padding: 12, paddingBottom: 80 },
   card: { borderRadius: 10, padding: 14, gap: 10 },
   title: { fontSize: 16, fontWeight: "700", textAlign: "center" },

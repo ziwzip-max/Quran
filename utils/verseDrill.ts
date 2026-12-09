@@ -38,3 +38,8 @@ export function promptLength(wordCount: number): number {
   if (wordCount <= 8) return 2;
   return 3;
 }
+
+/** How many memorised verses are due for review now. */
+export function dueVerseCount(mastery: Record<string, number>, verseReviews: Record<string, number>, now: number = Date.now()): number {
+  return Object.entries(mastery).filter(([k, lvl]) => lvl >= 1 && isDueForReview(k, verseReviews, lvl, now)).length;
+}

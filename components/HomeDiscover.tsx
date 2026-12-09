@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useMastery } from "@/contexts/MasteryContext";
 import { useSurface } from "@/utils/useSurface";
-import { MEM_PLAN_KEY, formatPortion, learntCount, planStatus, type MemPlan } from "@/utils/memPlan";
+import { MEM_PLAN_KEY, formatPortion, learntCount, planLabel, planStatus, type MemPlan } from "@/utils/memPlan";
 import { ADHKAR_KEY, TASBIH_KEY, localDay, nextFastingDay, type TasbihState } from "@/utils/worship";
 import { PRAYER_SETTINGS_KEY } from "@/utils/prayerSettings";
 import { ADHKAR, ADHKAR_TITLES, currentAdhkarSet } from "@/constants/adhkarData";
@@ -56,8 +56,7 @@ function PlanCard({ plan }: { plan: MemPlan }) {
   const status = planStatus(plan);
   const learnt = learntCount(plan, masteryMap);
   const pct = status.totalVerses ? Math.min(1, learnt / status.totalVerses) : 0;
-  const name = (s: number) => SURAHS[s - 1].nameArabic.replace(/^سُورَةُ\s*/u, "");
-  const title = plan.fromSurah === plan.toSurah ? name(plan.fromSurah) : `${name(plan.fromSurah)} ← ${name(plan.toSurah)}`;
+  const title = planLabel(plan);
   const line = status.finished
     ? "انتهت مدة الخطة، راجع ما حفظت"
     : status.today
