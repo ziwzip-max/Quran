@@ -561,3 +561,30 @@ export function useAudio() {
   if (!ctx) throw new Error("useAudio must be used within AudioProvider");
   return ctx;
 }
+
+/** Directory where downloaded recitations are kept. */
+export const AUDIO_DIR = Platform.OS === "web" ? "" : FileSystem.cacheDirectory + "audio/";
+
+/** Whether a surah's recitation by this reciter is fully on the device (native only). */
+export async function isSurahOffline(reciterId: string | null | undefined, surahNum: number): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  const rid = reciterId ?? DEFAULT_RECITER_ID;
+  const entry = RECITERS_LIST.find((r) => r.id === rid);
+  const surah = SURAHS.find((s) => s.number === surahNum);
+  if (!entry || !surah) return false;
+  const sss = padNum(surahNum, 3);
+  const files = entry.surahUrl
+    ? [`${rid}_${sss}.mp3`]
+    : [surah.verses[0], surah.verses[surah.verses.length - 1]].map((v) => `${rid}_${sss}${padNum(v.number, 3)}.mp3`);
+  for (const f of files) {
+    const info = await FileSystem.getInfoAsync(AUDIO_DIR + f);
+    if (!info.exists) return false;
+  }
+  return true;
+}
+
+/** Deletes every downloaded recitation. */
+export async function clearOfflineAudio(): Promise<void> {
+  if (Platform.OS === "web") return;
+  await FileSystem.deleteAsync(AUDIO_DIR, { idempotent: true });
+}

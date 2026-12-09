@@ -96,7 +96,7 @@ function RootLayoutNav() {
         <Stack.Screen name="notes" options={{ headerShown: false }} />
         <Stack.Screen name="khatma" options={{ headerShown: false }} />
         <Stack.Screen name="listen" options={{ headerShown: false }} />
-        {["adhkar", "tasbih", "calendar", "themes", "plan", "drill", "playlists", "great-verses", "worship", "map", "sessions", "tajweed", "journeys"].map((name) => (
+        {["adhkar", "tasbih", "calendar", "themes", "plan", "drill", "playlists", "great-verses", "worship", "map", "sessions", "tajweed", "journeys", "offline", "recorder", "ruqya", "guides", "zakat"].map((name) => (
           <Stack.Screen key={name} name={name} options={{ headerShown: false }} />
         ))}
       </Stack>

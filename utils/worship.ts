@@ -190,3 +190,28 @@ export function prayerHistory(log: PrayerLog, days: number, today: string = loca
     return PRAYERS.filter((p) => d[p]).length;
   });
 }
+
+export interface MonthCell {
+  day: string;
+  date: number;
+  done: number;
+  onTime: number;
+}
+
+/** One Gregorian month of the prayer log, with leading blanks so the grid starts on Saturday. */
+export function prayerMonth(log: PrayerLog, year: number, month: number): { blanks: number; cells: MonthCell[]; done: number; onTime: number; fullDays: number } {
+  const n = new Date(year, month + 1, 0).getDate();
+  const p = (x: number) => String(x).padStart(2, "0");
+  const cells: MonthCell[] = [];
+  let done = 0, onTime = 0, fullDays = 0;
+  for (let d = 1; d <= n; d++) {
+    const day = `${year}-${p(month + 1)}-${p(d)}`;
+    const e = log[day] ?? {};
+    const c = PRAYERS.filter((k) => e[k]).length;
+    const t = PRAYERS.filter((k) => e[k] === "on_time").length;
+    done += c; onTime += t; if (c === 5) fullDays++;
+    cells.push({ day, date: d, done: c, onTime: t });
+  }
+  const blanks = (new Date(year, month, 1).getDay() + 1) % 7; // Saturday first
+  return { blanks, cells, done, onTime, fullDays };
+}

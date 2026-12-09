@@ -13,6 +13,7 @@ import {
 import { formatHijri, hijriDate, specialDayOf } from "@/utils/hijri";
 import { useStored } from "@/utils/useStored";
 import { PRAYERS, PRAYER_LOG_KEY, PRAYER_NAMES, localDay, prayerStats, togglePrayer, type LoggedPrayer, type PrayerLog } from "@/utils/worship";
+import { PrayerMonth } from "@/components/PrayerMonth";
 
 const HEADER_FONT = "IBMPlexSansArabic_400Regular";
 
@@ -190,6 +191,7 @@ export default function PrayerScreen() {
               <Text style={[styles.small, { color: colors.textMuted, width: 40 }]}>{month.perPrayer[p]}/30</Text>
             </View>
           ))}
+          <PrayerMonth log={log} today={today} />
         </View>
 
         <Text style={[styles.section, { color: colors.gold }]}>اتجاه القبلة</Text>

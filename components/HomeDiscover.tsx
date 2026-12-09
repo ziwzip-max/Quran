@@ -11,6 +11,8 @@ import { ADHKAR_KEY, TASBIH_KEY, localDay, nextFastingDay, type TasbihState } fr
 import { PRAYER_SETTINGS_KEY } from "@/utils/prayerSettings";
 import { KHATMA_KEY, behindBy, dayRange, planDay, type Khatma } from "@/utils/khatma";
 import { TOTAL_PAGES } from "@/utils/pages";
+import { DEFAULT_PLACE, computeTimes, formatCountdown, formatTime, placeInfo, type Place } from "@/utils/prayerTimes";
+import { seasonOf } from "@/utils/season";
 import { ADHKAR, ADHKAR_TITLES, currentAdhkarSet } from "@/constants/adhkarData";
 import { BUILT_IN_DUAS } from "@/constants/duaaData";
 import { GREAT_VERSES, greatKey, greatVerseOfDay } from "@/constants/greatVerses";
@@ -24,11 +26,12 @@ interface Live {
   adhkarDone: number;
   hijriOffset: number;
   khatma: Khatma | null;
+  place: Place;
 }
 
 /** Reads the small bits of saved state the home tiles show, again each time the tab gets focus. */
 function useLive(): Live {
-  const [live, setLive] = useState<Live>({ plan: null, tasbihToday: 0, adhkarDone: 0, hijriOffset: 0, khatma: null });
+  const [live, setLive] = useState<Live>({ plan: null, tasbihToday: 0, adhkarDone: 0, hijriOffset: 0, khatma: null, place: DEFAULT_PLACE });
   useFocusEffect(useCallback(() => {
     let alive = true;
     AsyncStorage.multiGet([MEM_PLAN_KEY, TASBIH_KEY, ADHKAR_KEY, PRAYER_SETTINGS_KEY, KHATMA_KEY]).then((rows) => {
@@ -46,6 +49,7 @@ function useLive(): Live {
         tasbihToday: tasbih?.daily?.[today] ?? 0,
         adhkarDone: ADHKAR[set].filter((d) => (counts[d.id] ?? 0) >= d.count).length,
         hijriOffset: get<{ hijriOffset?: number }>(3)?.hijriOffset ?? 0,
+        place: get<{ place?: Place }>(3)?.place ?? DEFAULT_PLACE,
         khatma: get<Khatma>(4),
       });
     }).catch(() => {});
@@ -109,6 +113,67 @@ function KhatmaCard({ k }: { k: Khatma }) {
   );
 }
 
+function SeasonCard({ live }: { live: Live }) {
+  const { colors } = useSettings();
+  const paper = useSurface();
+  const now = new Date();
+  const season = seasonOf(now, live.hijriOffset);
+  if (!season) return null;
+  const { lat, lon } = placeInfo(live.place);
+  const t = computeTimes(lat, lon, now);
+  const Btn = ({ label, icon, href }: { label: string; icon: keyof typeof Ionicons.glyphMap; href: Href }) => (
+    <Pressable onPress={() => router.push(href)} accessibilityRole="button" style={[styles.seasonBtn, { borderColor: colors.gold + "66" }]}>
+      <Ionicons name={icon} size={15} color={colors.gold} />
+      <Text style={{ color: colors.gold, fontSize: 12 }}>{label}</Text>
+    </Pressable>
+  );
+  let title = "", lines: string[] = [], buttons: React.ReactNode = null;
+  if (season.kind === "ramadan") {
+    const toIftar = t.maghrib.getTime() - now.getTime();
+    title = `رمضان مبارك · اليوم ${season.day}`;
+    lines = [
+      `الإمساك ${formatTime(t.fajr)} · الإفطار ${formatTime(t.maghrib)}${toIftar > 0 && now > t.fajr ? ` (بعد ${formatCountdown(toIftar)})` : ""}`,
+      season.day <= 30 ? `ورد الختمة: الجزء ${season.day}` : "",
+    ].filter(Boolean);
+    buttons = (
+      <>
+        <Btn label="الختمة" icon="book-outline" href="/khatma" />
+        <Btn label="متابعة رمضان" icon="moon-outline" href="/calendar" />
+        <Btn label="الأدعية" icon="hand-left-outline" href="/dua" />
+      </>
+    );
+  } else if (season.kind === "before_ramadan") {
+    title = season.daysLeft > 1 ? `رمضان بعد نحو ${season.daysLeft} يومًا` : "رمضان على الأبواب";
+    lines = ["استعد بخطة ختمة في 30 يومًا ومراجعة محفوظك."];
+    buttons = (
+      <>
+        <Btn label="خطة ختمة" icon="book-outline" href="/khatma" />
+        <Btn label="المراجعة" icon="refresh-outline" href="/drill" />
+      </>
+    );
+  } else {
+    title = "يوم الجمعة";
+    lines = [
+      "سورة الكهف، والإكثار من الصلاة على النبي ﷺ",
+      `ساعة الإجابة يُرجى أن تكون آخر ساعة بعد العصر (${formatTime(t.asr)}–${formatTime(t.maghrib)})`,
+    ];
+    buttons = (
+      <>
+        <Btn label="سورة الكهف" icon="book-outline" href={{ pathname: "/surah/[id]", params: { id: "18" } }} />
+        <Btn label="الصلاة على النبي" icon="ellipse-outline" href="/tasbih" />
+        <Btn label="الأدعية" icon="hand-left-outline" href="/dua" />
+      </>
+    );
+  }
+  return (
+    <View style={[styles.seasonCard, paper.surface("strong"), { borderColor: colors.gold + "55" }]}>
+      <Text style={[styles.planTitle, { color: colors.gold }]}>{title}</Text>
+      {lines.map((l) => <Text key={l} style={[styles.planLine, { color: colors.textSecondary }]}>{l}</Text>)}
+      <View style={styles.seasonRow}>{buttons}</View>
+    </View>
+  );
+}
+
 type Tile = { href: Href; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap };
 
 /** Home "Discover" section: memorisation plan, a 4×3 grid to every secondary screen, and a verse to reflect on. */
@@ -137,6 +202,7 @@ export function HomeDiscover() {
 
   return (
     <View style={styles.wrap}>
+      <SeasonCard live={live} />
       {live.plan && <PlanCard plan={live.plan} />}
       {live.khatma && <KhatmaCard k={live.khatma} />}
       <View style={styles.sectionHead}>
@@ -175,6 +241,9 @@ export function HomeDiscover() {
 }
 
 const styles = StyleSheet.create({
+  seasonCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 6 },
+  seasonRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
+  seasonBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   wrap: { paddingHorizontal: 16, gap: 10, marginBottom: 10 },
   planCard: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
   ring: { width: 46, height: 46, borderRadius: 23, borderWidth: 3, alignItems: "center", justifyContent: "center" },
