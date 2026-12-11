@@ -91,26 +91,27 @@ test("tile plugin generates a TileService", () => {
 });
 
 
-test("prayer verse suggestions", () => {
+test("prayer verse suggestions: memorised verses only", () => {
+  assert.equal(suggestionsFor("asr", false, {}).length, 0);
+  const m = { "2:255": 3, "2:256": 2, "112:1": 3, "112:2": 3, "112:3": 3, "112:4": 3, "1:1": 1 };
+  assert.deepEqual(memorisedPassages(m), [{ surah: 2, from: 255, to: 256 }, { surah: 112, from: 1, to: 4 }]);
+  const all: Record<string, number> = {};
+  for (const s of [87, 88, 109, 112, 2, 36]) SURAHS[s - 1].verses.forEach((v) => { all[`${s}:${v.number}`] = 3; });
   for (const p of ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const) {
     for (const friday of [false, true]) {
-      const list = suggestionsFor(p, friday, "auto", {});
-      assert.ok(list.length >= 4, p);
-      for (const sug of list) {
+      for (const sug of suggestionsFor(p, friday, all)) {
         assert.ok(sug.rakat.length >= 2 && sug.rakat.length <= 3);
-        for (const r of sug.rakat) assert.ok(r.from >= 1 && r.from <= r.to && r.to <= SURAHS[r.surah - 1].verses.length, `${p} ${r.surah}:${r.from}-${r.to}`);
+        for (const r of sug.rakat) for (let v = r.from; v <= r.to; v++) assert.ok(all[`${r.surah}:${v}`] >= 2, `${p} ${r.surah}:${v} not memorised`);
         const [a, b] = sug.rakat;
         assert.ok(a.surah < b.surah || (a.surah === b.surah && a.from <= b.from), "Mushaf order");
       }
     }
   }
-  assert.ok(suggestionsFor("fajr", true, "auto", {})[0].rakat.some((r) => r.surah === 32));
-  assert.ok(suggestionsFor("dhuhr", true, "auto", {})[0].rakat.some((r) => r.surah === 87));
-  // Memorised mode uses the reader's verses, and falls back when nothing is memorised.
-  const m = { "2:255": 3, "2:256": 2, "112:1": 3, "112:2": 3, "112:3": 3, "112:4": 3, "1:1": 1 };
-  assert.deepEqual(memorisedPassages(m), [{ surah: 2, from: 255, to: 256 }, { surah: 112, from: 1, to: 4 }]);
-  assert.equal(suggestionsFor("asr", false, "hifz", m)[0].reason.includes("محفوظ"), true);
-  assert.ok(suggestionsFor("asr", false, "hifz", {}).length > 0);
+  // A Sunnah reading comes first once it is memorised; one that is not (32, 76) never appears.
+  assert.ok(suggestionsFor("dhuhr", true, all)[0].rakat.some((r) => r.surah === 87));
+  assert.ok(suggestionsFor("maghrib", false, all)[0].source);
+  assert.ok(!suggestionsFor("fajr", true, all).some((sg) => sg.rakat.some((r) => r.surah === 32)));
+  assert.equal(suggestionsFor("asr", false, m)[0].reason.includes("محفوظ"), true);
   assert.equal(pickSuggestion([1, 2, 3] as never[], -1), 3 as never);
 });
 
@@ -119,8 +120,6 @@ test("prayer verses widget state", () => {
   assert.deepEqual([st.index, st.prayer], [1, "fajr"]);
   st = pvAfterClick(st, undefined, "dhuhr");
   assert.equal(st.index, 0);
-  st = pvAfterClick(pvAfterClick(st, "PV_NEXT", "dhuhr"), "PV_MODE", "dhuhr");
-  assert.deepEqual([st.index, st.mode], [0, "hifz"]);
 });
 
 test("widget links open the verse", () => {
