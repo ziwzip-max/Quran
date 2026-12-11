@@ -1,4 +1,6 @@
 import test from "node:test";
+import { memorisedPassages, pickSuggestion, pvAfterClick, suggestionsFor, DEFAULT_PV_STATE } from "../utils/prayerVerses";
+import { SURAHS } from "../constants/quranData";
 import assert from "node:assert/strict";
 import { fmtDigits } from "../utils/digits";
 import { DEFAULT_HOME_LAYOUT, moveTile, orderTiles } from "../utils/homeLayout";
@@ -88,8 +90,6 @@ test("tile plugin generates a TileService", () => {
   assert.ok(src.includes('Uri.parse("alhifz://tasbih")'));
 });
 
-import { memorisedPassages, pickSuggestion, pvAfterClick, suggestionsFor, DEFAULT_PV_STATE } from "../utils/prayerVerses";
-import { SURAHS } from "../constants/quranData";
 
 test("prayer verse suggestions", () => {
   for (const p of ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const) {
