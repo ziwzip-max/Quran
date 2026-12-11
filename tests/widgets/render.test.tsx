@@ -36,23 +36,31 @@ test("widgets read the app's saved data", async () => {
   assert.ok(prayer.includes("صفاقس"), prayer.join(" | "));
 });
 
-test("prayer verses widget adapts to its size and its buttons work", async () => {
+test("prayer verses widget: memorised only, button in the header, text grows with the size", async () => {
   await AsyncStorage.removeItem("al_hifz_prayer_verses_widget");
-  const at = async (width: number, height: number) => texts(buildWidgetTree((await renderWidget("PrayerVerses", { width, height })).light) as Tree);
-  const tiny = await at(110, 50);
-  const compact = await at(250, 110);
-  const large = await at(320, 300);
-  assert.ok(!tiny.some((x) => x.includes("اقتراح آخر")), tiny.join(" | "));
-  assert.ok(compact.some((x) => x.includes("اقتراح آخر")), compact.join(" | "));
-  assert.ok(large.some((x) => x.startsWith("الركعة")), large.join(" | "));
-  assert.ok(large.join(" ").length > compact.join(" ").length);
+  const tree = async (width: number, height: number) => buildWidgetTree((await renderWidget("PrayerVerses", { width, height })).light) as Tree;
+  const at = async (width: number, height: number) => texts(await tree(width, height));
+  await AsyncStorage.setItem("al_hifz_mastery", "{}");
+  assert.ok((await at(250, 110)).some((x) => x.includes("لا توجد آيات محفوظة")));
+  const m: Record<string, number> = {};
+  for (let v = 1; v <= 42; v++) m[`80:${v}`] = 3;
+  for (let v = 1; v <= 4; v++) m[`112:${v}`] = 3;
+  await AsyncStorage.setItem("al_hifz_mastery", JSON.stringify(m));
+  const small = await tree(250, 110);
+  // The button is in the first row, with the title.
+  const header = texts(small.children![0]);
+  assert.ok(header.some((x) => x.includes("اقتراح آخر")), header.join(" | "));
+  assert.ok(header.some((x) => x.startsWith("آيات لصلاة")), header.join(" | "));
+  const smallLines = JSON.stringify(small).match(/"maxLines":(\d+)/g)!;
+  assert.ok(texts(small).some((x) => x.includes("عبس")), texts(small).join(" | "));
+  const large = await tree(320, 420);
+  assert.ok(texts(large).some((x) => x.startsWith("الركعة")));
+  const sum = (t: Tree) => [...JSON.stringify(t).matchAll(/"maxLines":(\d+)/g)].reduce((a, x) => a + Number(x[1]), 0);
+  assert.ok(sum(large) > sum(small), `${sum(large)} > ${sum(small)} ${smallLines}`);
   const { updatePrayerVersesState } = await import("@/widgets/render");
   const before = (await at(250, 110)).join(" ");
   await updatePrayerVersesState("PV_NEXT");
   assert.notEqual((await at(250, 110)).join(" "), before);
-  const st = await updatePrayerVersesState("PV_MODE");
-  assert.equal(st.mode, "hifz");
-  assert.equal(st.index, 0);
 });
 
 import { readFileSync, readdirSync } from "node:fs";

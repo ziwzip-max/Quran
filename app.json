@@ -115,9 +115,9 @@
             {
               "name": "PrayerVerses",
               "label": "اقترح آيات الصلاة",
-              "description": "ما تقرأ بعد الفاتحة في الصلاة القادمة، بحجم تختاره",
-              "minWidth": "110dp",
-              "minHeight": "50dp",
+              "description": "من محفوظك: ما تقرأ بعد الفاتحة في الصلاة القادمة، بحجم تختاره",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
               "maxResizeWidth": "600dp",

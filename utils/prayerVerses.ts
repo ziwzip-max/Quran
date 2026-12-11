@@ -1,37 +1,33 @@
-// Suggests what to recite after Al-Fatiha in the next prayer: what the Sunnah
-// reports for that prayer when there is something specific, otherwise passages
-// of the length usually recommended for it, or passages the reader has
-// memorised (so prayer doubles as revision).
+// Suggests what to recite after Al-Fatiha in the next prayer, only from what the
+// reader has memorised (so prayer doubles as revision). When a reading the Sunnah
+// reports for that prayer is fully memorised, it comes first.
 import { SURAHS } from "@/constants/quranData";
 
 export const PRAYER_VERSES_KEY = "al_hifz_prayer_verses_widget";
 
 export type PvPrayer = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
-export type PvMode = "auto" | "hifz";
 
 export interface Passage { surah: number; from: number; to: number }
 
 export interface Suggestion {
   /** One passage per rak'a (two, or three for witr). */
   rakat: Passage[];
-  /** Why this suggestion, shown under the title. */
+  /** Why this suggestion. */
   reason: string;
   /** Source when it is from the Sunnah. */
   source?: string;
 }
 
-export interface PvState { index: number; mode: PvMode; prayer?: PvPrayer }
-export const DEFAULT_PV_STATE: PvState = { index: 0, mode: "auto" };
+export interface PvState { index: number; prayer?: PvPrayer }
+export const DEFAULT_PV_STATE: PvState = { index: 0 };
 
-/** Widget buttons. */
+/** Widget button: next suggestion. */
 export const PV_NEXT = "PV_NEXT";
-export const PV_MODE = "PV_MODE";
 
 /** State after a widget button press (index starts again when the prayer changes). */
 export function pvAfterClick(st: PvState, action: string | undefined, prayer: PvPrayer): PvState {
   const base = st.prayer === prayer ? st : { ...st, index: 0, prayer };
   if (action === PV_NEXT) return { ...base, index: base.index + 1 };
-  if (action === PV_MODE) return { ...base, index: 0, mode: base.mode === "auto" ? "hifz" : "auto" };
   return base;
 }
 
@@ -52,32 +48,10 @@ function sunnahFor(prayer: PvPrayer, friday: boolean): Suggestion[] {
   return out;
 }
 
-/** Surahs of the usual length for each prayer: long, middle and short mufassal. */
-const POOLS: Record<PvPrayer, number[]> = {
-  fajr: [51, 52, 53, 54, 55, 56, 57, 67, 71, 73, 76, 78],
-  dhuhr: [78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89, 90, 91, 92],
-  asr: [85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96],
-  maghrib: [93, 94, 95, 97, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114],
-  isha: [84, 85, 86, 87, 88, 90, 91, 92, 93, 95, 96, 97, 98],
+const isMemorised = (mastery: Record<string, number>, p: Passage) => {
+  for (let v = p.from; v <= p.to; v++) if ((mastery[`${p.surah}:${v}`] ?? 0) < 2) return false;
+  return true;
 };
-
-/** Splits a long surah into rak'a-sized portions of at most `max` verses. */
-function chunks(surah: number, max: number): Passage[] {
-  const n = SURAHS[surah - 1].verses.length;
-  const parts = Math.max(1, Math.ceil(n / max));
-  const size = Math.ceil(n / parts);
-  return Array.from({ length: parts }, (_, i) => ({ surah, from: i * size + 1, to: Math.min(n, (i + 1) * size) }));
-}
-
-function poolSuggestions(prayer: PvPrayer): Suggestion[] {
-  const max = prayer === "fajr" ? 30 : prayer === "maghrib" ? 8 : 20;
-  const units = POOLS[prayer].flatMap((s) => chunks(s, max));
-  const out: Suggestion[] = [];
-  for (let i = 0; i + 1 < units.length; i += 2) {
-    out.push({ rakat: [units[i], units[i + 1]], reason: prayer === "fajr" ? "يُستحب في الفجر من طوال المفصّل" : prayer === "maghrib" ? "يُستحب في المغرب من قصار المفصّل" : "من أوساط المفصّل" });
-  }
-  return out;
-}
 
 /** Runs of memorised verses (level ≥ 2) within a surah, cut to at most `max` verses. */
 export function memorisedPassages(mastery: Record<string, number>, max = 10): Passage[] {
@@ -117,13 +91,10 @@ function hifzSuggestions(mastery: Record<string, number>): Suggestion[] {
   return out;
 }
 
-/** All suggestions for a prayer, in the order the widget cycles through them. */
-export function suggestionsFor(prayer: PvPrayer, friday: boolean, mode: PvMode, mastery: Record<string, number>): Suggestion[] {
-  if (mode === "hifz") {
-    const h = hifzSuggestions(mastery);
-    if (h.length) return h;
-  }
-  return [...sunnahFor(prayer, friday), ...poolSuggestions(prayer)];
+/** All suggestions for a prayer, in the order the widget cycles through them: memorised verses only. */
+export function suggestionsFor(prayer: PvPrayer, friday: boolean, mastery: Record<string, number>): Suggestion[] {
+  const sunnah = sunnahFor(prayer, friday).filter((sg) => sg.rakat.every((p) => isMemorised(mastery, p)));
+  return [...sunnah, ...hifzSuggestions(mastery)];
 }
 
 export function pickSuggestion(list: Suggestion[], index: number): Suggestion {

@@ -16,7 +16,7 @@ import { DEFAULT_GOAL, GOAL_KEY, dayKey } from "@/utils/goals";
 import { KHATMA_KEY, dayRange, planDay, type Khatma } from "@/utils/khatma";
 import { tunisWeekday } from "@/utils/prayerTimes";
 import {
-  DEFAULT_PV_STATE, PRAYER_VERSES_KEY, PV_MODE, PV_NEXT, passageLabel, passageText, pickSuggestion, pvAfterClick, suggestionsFor,
+  DEFAULT_PV_STATE, PRAYER_VERSES_KEY, PV_NEXT, passageLabel, passageText, pickSuggestion, pvAfterClick, suggestionsFor,
   type PvPrayer, type PvState,
 } from "@/utils/prayerVerses";
 
@@ -205,18 +205,10 @@ export async function updatePrayerVersesState(action?: string): Promise<PvState>
   return next;
 }
 
-function chip(t: Theme, label: string, click: string, filled: boolean) {
-  return (
-    <FlexWidget clickAction={click} style={{ flex: 1, borderRadius: 14, paddingVertical: 5, marginHorizontal: 3, backgroundColor: filled ? t.accent : t.card, alignItems: "center" }}>
-      {txt(label, 11, filled ? t.onAccent : t.text, { align: "center", bold: true, click })}
-    </FlexWidget>
-  );
-}
-
 /**
- * "اقترح آيات الصلاة": adapts to the size the user drags the widget to.
- * tiny (≤ 2×1 cells): the passages on one line; compact: one line per rak'a and the buttons;
- * large: the verses' text for each rak'a, as many lines as fit.
+ * "اقترح آيات الصلاة": memorised verses only, with the "next" button in the header so it is
+ * always visible. The verses' text fills the height the user drags the widget to: at least one
+ * line per rak'a, and a heading per rak'a once there is room for two lines of text under it.
  */
 async function prayerVersesView(t: Theme, s: Size) {
   const now = new Date();
@@ -226,58 +218,71 @@ async function prayerVersesView(t: Theme, s: Size) {
   if (st.prayer !== prayer) st = { ...st, index: 0, prayer };
   let mastery: Record<string, number> = {};
   try { mastery = JSON.parse((await AsyncStorage.getItem("al_hifz_mastery")) ?? "{}"); } catch {}
-  const list = suggestionsFor(prayer, friday, st.mode, mastery);
-  const sug = pickSuggestion(list, st.index);
-  const first = sug.rakat[0];
+  const list = suggestionsFor(prayer, friday, mastery);
   const uriOf = (p: { surah: number; from: number }) => `alhifz://surah/${p.surah}?verse=${p.from}`;
   const title = `آيات لصلاة ${friday && prayer === "dhuhr" ? "الجمعة" : PV_TITLE[prayer]}`;
+  const PAD = 8;
 
-  if (s.w < 150 || s.h < 80) {
-    return frame(t, uriOf(first), [
-      txt(title, 10, t.accent, { bold: true }),
-      txt(sug.rakat.map(passageLabel).join(" • "), 13, t.text, { bold: true, lines: 2 }),
+  const body = (uri: string, children: React.JSX.Element[]) => (
+    <FlexWidget
+      clickAction="OPEN_URI"
+      clickActionData={{ uri }}
+      style={{ height: "match_parent", width: "match_parent", backgroundColor: t.bg, borderRadius: 20, paddingHorizontal: 12, paddingVertical: PAD, flexDirection: "column", justifyContent: "flex-start" }}
+    >
+      {children}
+    </FlexWidget>
+  );
+
+  // Header, left to right: the button, the counter, the title (on the right, as Arabic reads).
+  const head = (count?: string) => (
+    <FlexWidget key="head" style={{ width: "match_parent", height: 28, flexDirection: "row", alignItems: "center" }}>
+      {list.length > 1 ? (
+        <FlexWidget clickAction={PV_NEXT} style={{ borderRadius: 14, paddingHorizontal: s.w < 220 ? 10 : 12, paddingVertical: 4, backgroundColor: t.accent, alignItems: "center" }}>
+          {txt(s.w < 220 ? "↻" : "اقتراح آخر ↻", 11, t.onAccent, { align: "center", bold: true, click: PV_NEXT })}
+        </FlexWidget>
+      ) : <FlexWidget style={{ width: 1, height: 1 }} />}
+      {count && s.w >= 260 ? <FlexWidget style={{ paddingHorizontal: 8 }}>{txt(count, 10, t.sub, { align: "left" })}</FlexWidget> : <FlexWidget style={{ width: 1, height: 1 }} />}
+      <FlexWidget style={{ flex: 1, alignItems: "flex-end" }}>{txt(title, 12, t.accent, { bold: true })}</FlexWidget>
+    </FlexWidget>
+  );
+
+  if (!list.length) {
+    return body("alhifz://", [
+      head(),
+      txt("لا توجد آيات محفوظة بعد.", 13, t.text, { bold: true }),
+      txt("علّم الآيات التي تحفظها في التطبيق (مستوى «جيد» فما فوق) لتظهر هنا.", 11, t.sub, { lines: 3 }),
     ]);
   }
 
-  const buttons = (
-    <FlexWidget key="btns" style={{ width: "match_parent", flexDirection: "row" }}>
-      {chip(t, st.mode === "hifz" ? "من حفظي ✓" : "من حفظي", PV_MODE, st.mode === "hifz")}
-      {chip(t, "اقتراح آخر ↻", PV_NEXT, true)}
-    </FlexWidget>
-  );
-  const head = (
-    <FlexWidget key="head" style={{ width: "match_parent", flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-      {txt(`${(st.index % list.length) + 1}/${list.length}`, 10, t.sub, { align: "left" })}
-      {txt(title, 12, t.accent, { bold: true })}
-    </FlexWidget>
-  );
+  const sug = pickSuggestion(list, st.index);
+  const n = sug.rakat.length;
+  const fs = s.w >= 300 ? 16 : 15;
+  const L = Math.ceil(fs * 1.75); // one line of Naskh text, in dp
+  const per = (s.h - 2 * PAD - 28) / n; // height for each rak'a
+  const labelled = Math.floor((per - 4 - 8 - 18) / L);
+  const reason = sug.source ? `${sug.reason} · ${sug.source}` : "";
 
-  if (s.h < 150) {
-    return frame(t, uriOf(first), [
-      head,
+  if (labelled >= 2) {
+    return body(uriOf(sug.rakat[0]), [
+      head(`${(st.index % list.length) + 1}/${list.length}`),
       ...sug.rakat.map((p, i) => (
-        <FlexWidget key={`r${i}`} clickAction="OPEN_URI" clickActionData={{ uri: uriOf(p) }} style={{ width: "match_parent", flexDirection: "row", justifyContent: "flex-end" }}>
-          {txt(passageLabel(p), 13, t.text, { bold: true, uri: uriOf(p) })}
-          {txt(`  ${ORDINAL[i]}:`, 11, t.sub, { uri: uriOf(p) })}
+        <FlexWidget key={`r${i}`} clickAction="OPEN_URI" clickActionData={{ uri: uriOf(p) }} style={{ width: "match_parent", flexDirection: "column", backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 }}>
+          {txt(i === 0 && reason && labelled >= 3 ? `الركعة ${ORDINAL[i]}: ${passageLabel(p)} — ${reason}` : `الركعة ${ORDINAL[i]}: ${passageLabel(p)}`, 11, t.accent, { bold: true, uri: uriOf(p) })}
+          {txt(passageText(p), fs, t.text, { lines: labelled, font: QURAN, uri: uriOf(p) })}
         </FlexWidget>
       )),
-      buttons,
     ]);
   }
 
-  // Large: share the free height between the rak'as for the verses' text.
-  const free = s.h - 20 - 22 - 16 - 34 - sug.rakat.length * 22;
-  const perRakah = Math.max(1, Math.floor(free / sug.rakat.length / 26));
-  return frame(t, uriOf(first), [
-    head,
-    txt(sug.source ? `${sug.reason} · ${sug.source}` : sug.reason, 10, t.sub),
+  // Small: the surah and verses inline, then the start of the text, as many lines as fit (at least one).
+  const lines = Math.max(1, Math.floor((per - 3 - 4) / L));
+  return body(uriOf(sug.rakat[0]), [
+    head(`${(st.index % list.length) + 1}/${list.length}`),
     ...sug.rakat.map((p, i) => (
-      <FlexWidget key={`r${i}`} clickAction="OPEN_URI" clickActionData={{ uri: uriOf(p) }} style={{ width: "match_parent", flexDirection: "column", backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
-        {txt(`الركعة ${ORDINAL[i]}: ${passageLabel(p)}`, 11, t.accent, { bold: true, uri: uriOf(p) })}
-        {txt(passageText(p), s.w >= 300 ? 16 : 15, t.text, { lines: perRakah, font: QURAN, uri: uriOf(p) })}
+      <FlexWidget key={`r${i}`} clickAction="OPEN_URI" clickActionData={{ uri: uriOf(p) }} style={{ width: "match_parent", backgroundColor: t.card, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, marginTop: 3 }}>
+        {txt(`${passageLabel(p)}: ${passageText(p)}`, fs - 1, t.text, { lines, font: QURAN, uri: uriOf(p) })}
       </FlexWidget>
     )),
-    buttons,
   ]);
 }
 
