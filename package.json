@@ -2,7 +2,7 @@
   "name": "expo-app",
   "type": "module",
   "main": "index.js",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "scripts": {
     "postinstall": "patch-package",
     "start": "expo start --web",
