@@ -2,7 +2,7 @@
   "expo": {
     "name": "Al-Hifz",
     "slug": "al-hifz",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "alhifz",
@@ -108,6 +108,20 @@
               "minHeight": "110dp",
               "targetCellWidth": 3,
               "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "widgetCategory": "home_screen"
+            },
+            {
+              "name": "PrayerVerses",
+              "label": "اقترح آيات الصلاة",
+              "description": "ما تقرأ بعد الفاتحة في الصلاة القادمة، بحجم تختاره",
+              "minWidth": "110dp",
+              "minHeight": "50dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "600dp",
+              "maxResizeHeight": "500dp",
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000,
               "widgetCategory": "home_screen"

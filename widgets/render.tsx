@@ -14,8 +14,13 @@ import { PRAYER_LABEL, computeTimes, formatTime, nextPrayer, placeInfo, type Pra
 import { formatHijri, hijriDate } from "@/utils/hijri";
 import { DEFAULT_GOAL, GOAL_KEY, dayKey } from "@/utils/goals";
 import { KHATMA_KEY, dayRange, planDay, type Khatma } from "@/utils/khatma";
+import { tunisWeekday } from "@/utils/prayerTimes";
+import {
+  DEFAULT_PV_STATE, PRAYER_VERSES_KEY, PV_MODE, PV_NEXT, passageLabel, passageText, pickSuggestion, pvAfterClick, suggestionsFor,
+  type PvPrayer, type PvState,
+} from "@/utils/prayerVerses";
 
-export const WIDGET_NAMES = ["NextPrayer", "VerseOfDay", "ReviewDue", "ContinueReading"] as const;
+export const WIDGET_NAMES = ["NextPrayer", "VerseOfDay", "ReviewDue", "ContinueReading", "PrayerVerses"] as const;
 export type WidgetName = (typeof WIDGET_NAMES)[number];
 
 /** Click action that redraws the widget instead of opening the app. */
@@ -178,6 +183,104 @@ async function continueView(t: Theme) {
   ]);
 }
 
+const PV_TITLE: Record<PvPrayer, string> = { fajr: "الفجر", dhuhr: "الظهر", asr: "العصر", maghrib: "المغرب", isha: "العشاء" };
+const ORDINAL = ["الأولى", "الثانية", "الثالثة"];
+
+/** The prayer the widget suggests for: the next one (after sunrise, Dhuhr). */
+async function upcomingPrayer(now: Date): Promise<{ prayer: PvPrayer; friday: boolean }> {
+  const settings = await loadPrayerSettings();
+  const place = placeInfo(settings.place);
+  const next = nextPrayer(place.lat, place.lon, now);
+  const prayer = (next.key === "sunrise" ? "dhuhr" : next.key) as PvPrayer;
+  return { prayer, friday: tunisWeekday(next.time) === 5 };
+}
+
+/** Reads the widget's state and applies a button press, if any. Exported for the task handler. */
+export async function updatePrayerVersesState(action?: string): Promise<PvState> {
+  const { prayer } = await upcomingPrayer(new Date());
+  let st: PvState = DEFAULT_PV_STATE;
+  try { st = { ...DEFAULT_PV_STATE, ...JSON.parse((await AsyncStorage.getItem(PRAYER_VERSES_KEY)) ?? "{}") }; } catch {}
+  const next = pvAfterClick(st, action, prayer);
+  await AsyncStorage.setItem(PRAYER_VERSES_KEY, JSON.stringify(next));
+  return next;
+}
+
+function chip(t: Theme, label: string, click: string, filled: boolean) {
+  return (
+    <FlexWidget clickAction={click} style={{ flex: 1, borderRadius: 14, paddingVertical: 5, marginHorizontal: 3, backgroundColor: filled ? t.accent : t.card, alignItems: "center" }}>
+      {txt(label, 11, filled ? t.onAccent : t.text, { align: "center", bold: true, click })}
+    </FlexWidget>
+  );
+}
+
+/**
+ * "اقترح آيات الصلاة": adapts to the size the user drags the widget to.
+ * tiny (≤ 2×1 cells): the passages on one line; compact: one line per rak'a and the buttons;
+ * large: the verses' text for each rak'a, as many lines as fit.
+ */
+async function prayerVersesView(t: Theme, s: Size) {
+  const now = new Date();
+  const { prayer, friday } = await upcomingPrayer(now);
+  let st: PvState = DEFAULT_PV_STATE;
+  try { st = { ...DEFAULT_PV_STATE, ...JSON.parse((await AsyncStorage.getItem(PRAYER_VERSES_KEY)) ?? "{}") }; } catch {}
+  if (st.prayer !== prayer) st = { ...st, index: 0, prayer };
+  let mastery: Record<string, number> = {};
+  try { mastery = JSON.parse((await AsyncStorage.getItem("al_hifz_mastery")) ?? "{}"); } catch {}
+  const list = suggestionsFor(prayer, friday, st.mode, mastery);
+  const sug = pickSuggestion(list, st.index);
+  const first = sug.rakat[0];
+  const uriOf = (p: { surah: number; from: number }) => `alhifz://surah/${p.surah}?verse=${p.from}`;
+  const title = `آيات لصلاة ${friday && prayer === "dhuhr" ? "الجمعة" : PV_TITLE[prayer]}`;
+
+  if (s.w < 150 || s.h < 80) {
+    return frame(t, uriOf(first), [
+      txt(title, 10, t.accent, { bold: true }),
+      txt(sug.rakat.map(passageLabel).join(" • "), 13, t.text, { bold: true, lines: 2 }),
+    ]);
+  }
+
+  const buttons = (
+    <FlexWidget key="btns" style={{ width: "match_parent", flexDirection: "row" }}>
+      {chip(t, st.mode === "hifz" ? "من حفظي ✓" : "من حفظي", PV_MODE, st.mode === "hifz")}
+      {chip(t, "اقتراح آخر ↻", PV_NEXT, true)}
+    </FlexWidget>
+  );
+  const head = (
+    <FlexWidget key="head" style={{ width: "match_parent", flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      {txt(`${(st.index % list.length) + 1}/${list.length}`, 10, t.sub, { align: "left" })}
+      {txt(title, 12, t.accent, { bold: true })}
+    </FlexWidget>
+  );
+
+  if (s.h < 150) {
+    return frame(t, uriOf(first), [
+      head,
+      ...sug.rakat.map((p, i) => (
+        <FlexWidget key={`r${i}`} clickAction="OPEN_URI" clickActionData={{ uri: uriOf(p) }} style={{ width: "match_parent", flexDirection: "row", justifyContent: "flex-end" }}>
+          {txt(passageLabel(p), 13, t.text, { bold: true, uri: uriOf(p) })}
+          {txt(`  ${ORDINAL[i]}:`, 11, t.sub, { uri: uriOf(p) })}
+        </FlexWidget>
+      )),
+      buttons,
+    ]);
+  }
+
+  // Large: share the free height between the rak'as for the verses' text.
+  const free = s.h - 20 - 22 - 16 - 34 - sug.rakat.length * 22;
+  const perRakah = Math.max(1, Math.floor(free / sug.rakat.length / 26));
+  return frame(t, uriOf(first), [
+    head,
+    txt(sug.source ? `${sug.reason} · ${sug.source}` : sug.reason, 10, t.sub),
+    ...sug.rakat.map((p, i) => (
+      <FlexWidget key={`r${i}`} clickAction="OPEN_URI" clickActionData={{ uri: uriOf(p) }} style={{ width: "match_parent", flexDirection: "column", backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+        {txt(`الركعة ${ORDINAL[i]}: ${passageLabel(p)}`, 11, t.accent, { bold: true, uri: uriOf(p) })}
+        {txt(passageText(p), s.w >= 300 ? 16 : 15, t.text, { lines: perRakah, font: QURAN, uri: uriOf(p) })}
+      </FlexWidget>
+    )),
+    buttons,
+  ]);
+}
+
 function errorView(t: Theme, message: string) {
   return frame(t, "alhifz://", [
     txt("الحفظ", 13, t.accent, { bold: true }),
@@ -195,6 +298,7 @@ export async function renderWidget(name: string, info?: SizeInfo) {
         case "NextPrayer": return await prayerView(t, s);
         case "VerseOfDay": return verseView(t, s);
         case "ReviewDue": return await reviewView(t);
+        case "PrayerVerses": return await prayerVersesView(t, s);
         default: return await continueView(t);
       }
     } catch (e) {
