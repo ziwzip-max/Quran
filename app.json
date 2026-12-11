@@ -111,6 +111,20 @@
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000,
               "widgetCategory": "home_screen"
+            },
+            {
+              "name": "PrayerVerses",
+              "label": "اقترح آيات الصلاة",
+              "description": "ما تقرأ بعد الفاتحة في الصلاة القادمة، بحجم تختاره",
+              "minWidth": "110dp",
+              "minHeight": "50dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "600dp",
+              "maxResizeHeight": "500dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "widgetCategory": "home_screen"
             }
           ],
           "fonts": [

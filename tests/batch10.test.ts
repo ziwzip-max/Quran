@@ -87,3 +87,45 @@ test("tile plugin generates a TileService", () => {
   assert.ok(src.includes("class TasbihTileService : TileService()"));
   assert.ok(src.includes('Uri.parse("alhifz://tasbih")'));
 });
+
+import { memorisedPassages, pickSuggestion, pvAfterClick, suggestionsFor, DEFAULT_PV_STATE } from "../utils/prayerVerses";
+import { SURAHS } from "../constants/quranData";
+
+test("prayer verse suggestions", () => {
+  for (const p of ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const) {
+    for (const friday of [false, true]) {
+      const list = suggestionsFor(p, friday, "auto", {});
+      assert.ok(list.length >= 4, p);
+      for (const sug of list) {
+        assert.ok(sug.rakat.length >= 2 && sug.rakat.length <= 3);
+        for (const r of sug.rakat) assert.ok(r.from >= 1 && r.from <= r.to && r.to <= SURAHS[r.surah - 1].verses.length, `${p} ${r.surah}:${r.from}-${r.to}`);
+        const [a, b] = sug.rakat;
+        assert.ok(a.surah < b.surah || (a.surah === b.surah && a.from <= b.from), "Mushaf order");
+      }
+    }
+  }
+  assert.ok(suggestionsFor("fajr", true, "auto", {})[0].rakat.some((r) => r.surah === 32));
+  assert.ok(suggestionsFor("dhuhr", true, "auto", {})[0].rakat.some((r) => r.surah === 87));
+  // Memorised mode uses the reader's verses, and falls back when nothing is memorised.
+  const m = { "2:255": 3, "2:256": 2, "112:1": 3, "112:2": 3, "112:3": 3, "112:4": 3, "1:1": 1 };
+  assert.deepEqual(memorisedPassages(m), [{ surah: 2, from: 255, to: 256 }, { surah: 112, from: 1, to: 4 }]);
+  assert.equal(suggestionsFor("asr", false, "hifz", m)[0].reason.includes("محفوظ"), true);
+  assert.ok(suggestionsFor("asr", false, "hifz", {}).length > 0);
+  assert.equal(pickSuggestion([1, 2, 3] as never[], -1), 3 as never);
+});
+
+test("prayer verses widget state", () => {
+  let st = pvAfterClick(DEFAULT_PV_STATE, "PV_NEXT", "fajr");
+  assert.deepEqual([st.index, st.prayer], [1, "fajr"]);
+  st = pvAfterClick(st, undefined, "dhuhr");
+  assert.equal(st.index, 0);
+  st = pvAfterClick(pvAfterClick(st, "PV_NEXT", "dhuhr"), "PV_MODE", "dhuhr");
+  assert.deepEqual([st.index, st.mode], [0, "hifz"]);
+});
+
+test("widget links open the verse", () => {
+  assert.equal(redirectSystemPath({ path: "alhifz://surah/18?verse=10", initial: true }), "/surah/18?verse=10");
+  assert.equal(redirectSystemPath({ path: "alhifz://surah/112", initial: false }), "/surah/112");
+  assert.equal(redirectSystemPath({ path: "alhifz://surah/999", initial: false }), "/");
+  assert.equal(redirectSystemPath({ path: "alhifz://prayer", initial: false }), "/prayer");
+});
